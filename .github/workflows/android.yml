@@ -78,7 +78,7 @@ jobs:
           gradle-version: '9.7.1'
           validate-wrappers: false
       - name: Build debug APK
-        run: gradle :app:assembleDebug --stacktrace -Pandroidx.compose.material3.ExperimentalMaterial3Api=true -PaarvoApiBaseUrl="${AARVO_API_BASE_URL}" -Pmsg91WidgetToken="${MSG91_WIDGET_TOKEN}"
+        run: gradle --no-daemon :app:assembleDebug --stacktrace -Pandroidx.compose.material3.ExperimentalMaterial3Api=true -PaarvoApiBaseUrl="${AARVO_API_BASE_URL}" -Pmsg91WidgetToken="${MSG91_WIDGET_TOKEN}"
         env:
           MSG91_WIDGET_TOKEN: ${{ secrets.MSG91_WIDGET_TOKEN }}
       - name: Prepare release signing
@@ -97,7 +97,7 @@ jobs:
           printf '%s' "$AARVO_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/aarvo-release-key.jks"
           test -s "$RUNNER_TEMP/aarvo-release-key.jks"
       - name: Build release AAB (signed)
-        run: gradle :app:bundleRelease --stacktrace --project-prop aarvoReleaseStoreFile="$RUNNER_TEMP/aarvo-release-key.jks" --project-prop aarvoReleaseStorePassword="$AARVO_KEYSTORE_PASSWORD" --project-prop aarvoReleaseKeyAlias="$AARVO_KEY_ALIAS" --project-prop aarvoReleaseKeyPassword="$AARVO_KEY_PASSWORD" -Pandroidx.compose.material3.ExperimentalMaterial3Api=true -PaarvoApiBaseUrl="${AARVO_API_BASE_URL}" -Pmsg91WidgetToken="${MSG91_WIDGET_TOKEN}"
+        run: gradle --no-daemon :app:bundleRelease --stacktrace --project-prop aarvoReleaseStoreFile="$RUNNER_TEMP/aarvo-release-key.jks" --project-prop aarvoReleaseStorePassword="$AARVO_KEYSTORE_PASSWORD" --project-prop aarvoReleaseKeyAlias="$AARVO_KEY_ALIAS" --project-prop aarvoReleaseKeyPassword="$AARVO_KEY_PASSWORD" -Pandroidx.compose.material3.ExperimentalMaterial3Api=true -PaarvoApiBaseUrl="${AARVO_API_BASE_URL}" -Pmsg91WidgetToken="${MSG91_WIDGET_TOKEN}"
         env:
           MSG91_WIDGET_TOKEN: ${{ secrets.MSG91_WIDGET_TOKEN }}
           AARVO_KEYSTORE_PASSWORD: ${{ secrets.AARVO_KEYSTORE_PASSWORD }}

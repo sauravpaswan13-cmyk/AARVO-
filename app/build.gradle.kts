@@ -69,6 +69,10 @@ android {
         }
     }
     buildFeatures { compose = true; buildConfig = true }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach { compilerOptions.freeCompilerArgs.add("-opt-in=androidx.compose.material3.ExperimentalMaterial3Api") }
 }

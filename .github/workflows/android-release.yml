@@ -35,7 +35,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
 
       - name: Set up Gradle 9.7.1
         uses: gradle/actions/setup-gradle@v4
@@ -101,7 +100,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.AARVO_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          gradle :app:assembleRelease :app:bundleRelease \
+          gradle --no-daemon :app:assembleRelease :app:bundleRelease \
             -PaarvoReleaseStoreFile="$RUNNER_TEMP/aarvo-release.jks" \
             -PaarvoReleaseStorePassword="$STORE_PASSWORD" \
             -PaarvoReleaseKeyAlias="$KEY_ALIAS" \

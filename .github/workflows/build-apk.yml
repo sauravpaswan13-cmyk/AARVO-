@@ -31,32 +31,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Gradle 9.7.1
+        uses: gradle/actions/setup-gradle@v4
         with:
-          packages: platform-tools
-
-      - name: Install Gradle 9.7.1 (retry transient download failures)
-        shell: bash
-        run: |
-          set -euo pipefail
-          DIST_URL="https://services.gradle.org/distributions/gradle-9.7.1-bin.zip"
-          DIST_ZIP="$RUNNER_TEMP/gradle-9.7.1-bin.zip"
-
-          # The distribution host can occasionally return 502/503/504.
-          # Retry transient HTTP and network failures before failing the job.
-          curl --fail --location --show-error \
-            --connect-timeout 30 --max-time 300 \
-            --retry 5 --retry-all-errors --retry-delay 10 \
-            "$DIST_URL" --output "$DIST_ZIP"
-
-          unzip -tq "$DIST_ZIP"
-          sudo unzip -q "$DIST_ZIP" -d /opt
-          sudo ln -sf /opt/gradle-9.7.1/bin/gradle /usr/local/bin/gradle
-          gradle --version
-
+          gradle-version: '9.7.1'
+          validate-wrappers: false
       - name: Verify Android project
         run: test -f settings.gradle.kts && test -f app/build.gradle.kts
 
