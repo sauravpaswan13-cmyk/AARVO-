@@ -21,6 +21,7 @@ permissions:
 
 env:
   MSG91_WIDGET_TOKEN: ${{ secrets.MSG91_WIDGET_TOKEN }}
+  GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
 
 jobs:
   release-android:
@@ -106,6 +107,7 @@ jobs:
             -PaarvoReleaseKeyAlias="$KEY_ALIAS" \
             -PaarvoReleaseKeyPassword="$KEY_PASSWORD" \
             -Pmsg91WidgetToken="$MSG91_WIDGET_TOKEN" \
+            -PmapsApiKey="${GOOGLE_MAPS_API_KEY:-}" \
             -PaarvoApiBaseUrl="https://aarvo-api.onrender.com" \
             --stacktrace
 

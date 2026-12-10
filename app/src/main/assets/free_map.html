@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="file:///android_asset/leaflet.css" />
+  <style>
+    html, body, #map {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #f1f5f9;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    body.dark, body.dark #map {
+      background: #1f1815;
+    }
+    body.dark .leaflet-tile-pane {
+      filter: brightness(0.86) contrast(1.04) saturate(0.9);
+    }
+    .aarvo-pin {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -100%);
+    }
+    .aarvo-pin-head {
+      width: 30px;
+      height: 30px;
+      border-radius: 50% 50% 50% 0;
+      background: #FF5722;
+      border: 3px solid #ffffff;
+      transform: rotate(-45deg);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .aarvo-pin-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ffffff;
+      transform: rotate(45deg);
+    }
+    .leaflet-control-attribution {
+      font-size: 9px !important;
+      background: rgba(255, 255, 255, 0.78) !important;
+      padding: 1px 4px !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script src="file:///android_asset/leaflet.js"></script>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var initLat = parseFloat(params.get('lat') || '22.5937');
+      var initLng = parseFloat(params.get('lng') || '78.9629');
+      var initZoom = parseFloat(params.get('zoom') || '4.2');
+      var hasPin = params.get('pinned') === '1';
+      if (params.get('dark') === '1') {
+        document.body.classList.add('dark');
+      }
+
+      var map = L.map('map', {
+        zoomControl: true,
+        attributionControl: true
+      }).setView([initLat, initLng], initZoom);
+
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(map);
+
+      var pinIcon = L.divIcon({
+        className: '',
+        html: '<div class="aarvo-pin"><div class="aarvo-pin-head"><div class="aarvo-pin-dot"></div></div></div>',
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      });
+
+      var marker = null;
+
+      function notifyBridge(lat, lng) {
+        if (window.AarvoMapBridge && typeof window.AarvoMapBridge.onPinSelected === 'function') {
+          window.AarvoMapBridge.onPinSelected(lat, lng);
+        }
+      }
+
+      function placeOrMoveMarker(lat, lng) {
+        if (!marker) {
+          marker = L.marker([lat, lng], {
+            icon: pinIcon,
+            draggable: true
+          }).addTo(map);
+          marker.on('dragend', function () {
+            var pos = marker.getLatLng();
+            notifyBridge(pos.lat, pos.lng);
+          });
+        } else {
+          marker.setLatLng([lat, lng]);
+        }
+      }
+
+      if (hasPin) {
+        placeOrMoveMarker(initLat, initLng);
+      }
+
+      map.on('click', function (ev) {
+        placeOrMoveMarker(ev.latlng.lat, ev.latlng.lng);
+        notifyBridge(ev.latlng.lat, ev.latlng.lng);
+      });
+
+      window.setDeliveryPin = function (lat, lng, zoom) {
+        if (typeof lat !== 'number' || typeof lng !== 'number') return;
+        placeOrMoveMarker(lat, lng);
+        map.setView([lat, lng], typeof zoom === 'number' ? zoom : 16, { animate: true });
+      };
+    })();
+  </script>
+</body>
+</html>

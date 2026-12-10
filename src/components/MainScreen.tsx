@@ -56,6 +56,7 @@ import {
 import { ScrollToTop } from './ScrollToTop';
 import { MainScreenSkeleton } from './MainScreenSkeleton';
 import { ProductGridSkeleton } from './ProductGridSkeleton';
+import { LazyCatalogGrid, LazyProductImage } from './LazyCatalogGrid';
 import { ToastContainer, ToastItem, ToastVariant } from './ToastContainer';
 import { ProductDetailModal, Product } from './ProductDetailModal';
 import { Product360ViewerModal } from './Product360ViewerModal';
@@ -1104,6 +1105,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
 
   const [isProductsLoading, setIsProductsLoading] = useState<boolean>(true);
   const catalogFetchAbortRef = useRef<AbortController | null>(null);
+  const categoriesScrollPaneRef = useRef<HTMLDivElement | null>(null);
 
   const fetchCatalogProducts = useCallback(async () => {
     catalogFetchAbortRef.current?.abort();
@@ -2235,20 +2237,29 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                     label="Loading search results"
                   />
                 ) : filteredProducts.length > 0 ? (
-                  <div className="grid grid-cols-2 gap-3">
-                    {filteredProducts.map((product) => (
+                  <LazyCatalogGrid
+                    items={filteredProducts}
+                    getKey={(product) => product.id}
+                    resetKey={`search:${searchQuery}:${selectedCategory}:${sortBy}:${minPriceFilter ?? ''}:${maxPriceFilter ?? ''}`}
+                    initialCount={8}
+                    batchSize={8}
+                    columnsClassName="grid grid-cols-2 gap-3"
+                    skeletonVariant="compact"
+                    skeletonGapClass="gap-3"
+                    renderItem={(product, idx) => (
                       <div
-                        key={product.id}
                         onClick={() => {
                           haptics.light();
                           openProductDetail(product);
                         }}
-                        className="bg-white dark:bg-[#211A17] rounded-2xl p-2.5 border border-orange-100/80 dark:border-stone-800/80 shadow-xs flex flex-col justify-between hover:shadow-md transition-all group cursor-pointer"
+                        className="h-full bg-white dark:bg-[#211A17] rounded-2xl p-2.5 border border-orange-100/80 dark:border-stone-800/80 shadow-xs flex flex-col justify-between hover:shadow-md transition-all group cursor-pointer"
                       >
                         <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-slate-50 dark:bg-slate-900 mb-2">
-                          <img
+                          <LazyProductImage
                             src={product.image}
                             alt={product.name}
+                            eager={idx < 4}
+                            fallbackSrc={prodWhiteSneakersImg}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
                           {product.originalPrice > product.price && (
@@ -2320,8 +2331,8 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                           <span>Add to Cart</span>
                         </button>
                       </div>
-                    ))}
-                  </div>
+                    )}
+                  />
                 ) : (
                   <div className="py-12 px-4 text-center bg-[#FFF4E8] dark:bg-[#211A17] rounded-2xl border border-dashed border-orange-200 dark:border-stone-800">
                     <div className="w-12 h-12 mx-auto rounded-full bg-orange-100/70 dark:bg-stone-800/80 flex items-center justify-center text-[#FF5722] mb-3">
@@ -2505,9 +2516,10 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                           className="bg-white/95 dark:bg-[#211A17] rounded-xl p-1.5 border border-white dark:border-stone-800 shadow-2xs hover:shadow-md active:scale-[0.98] transition-all text-left flex flex-col justify-between group cursor-pointer"
                         >
                           <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-[#FFF9F2] dark:bg-stone-900 mb-1.5">
-                            <img
+                            <LazyProductImage
                               src={product.image}
                               alt={product.name}
+                              fallbackSrc={prodWhiteSneakersImg}
                               className="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform duration-300"
                             />
                             {pct > 0 && (
@@ -2732,7 +2744,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3">
-                  {homeFeedProducts.slice(0, 2).map((product) => (
+                  {homeFeedProducts.slice(0, 2).map((product, idx) => (
                     <div
                       key={product.id}
                       onClick={() => {
@@ -2742,9 +2754,11 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                       className="bg-white dark:bg-[#211A17] rounded-2xl p-2.5 border border-orange-100/80 dark:border-stone-800 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer"
                     >
                       <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-[#FFF9F2] dark:bg-stone-900 mb-2">
-                        <img
+                        <LazyProductImage
                           src={product.image}
                           alt={product.name}
+                          eager={idx < 2}
+                          fallbackSrc={prodWhiteSneakersImg}
                           className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-300"
                         />
                         {/* Green Rating Badge only if product has genuine reviews */}
@@ -2859,9 +2873,10 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                               className="bg-white/95 dark:bg-[#211A17] rounded-xl p-1.5 border border-rose-100/80 dark:border-stone-800 shadow-2xs hover:shadow-md active:scale-[0.98] transition-all text-center flex flex-col justify-between group cursor-pointer"
                             >
                               <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-gradient-to-br from-[#FFF9F5] to-[#FFEFF4] dark:from-stone-900 dark:to-[#241A1E] mb-1.5">
-                                <img
+                                <LazyProductImage
                                   src={product.image}
                                   alt={product.name}
+                                  fallbackSrc={prodWhiteSneakersImg}
                                   className="w-full h-full object-contain p-1.5 group-hover:scale-105 transition-transform duration-300"
                                 />
                                 {isAdminCurated && (
@@ -2941,9 +2956,10 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                                 className="bg-[#FFFDF7] dark:bg-[#211A17] rounded-xl p-1.5 border border-amber-100 dark:border-amber-900/50 shadow-xs hover:shadow-md active:scale-[0.98] transition-all text-left flex flex-col justify-between group cursor-pointer"
                               >
                                 <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-amber-50/70 dark:bg-stone-900 mb-1.5">
-                                  <img
+                                  <LazyProductImage
                                     src={product.image}
                                     alt={product.name}
+                                    fallbackSrc={prodWhiteSneakersImg}
                                     className="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform duration-300"
                                   />
                                   {isAdminCurated && (
@@ -3021,9 +3037,10 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                                 className="bg-white/95 dark:bg-[#211A17] rounded-xl p-1.5 border border-emerald-100/80 dark:border-stone-800 shadow-2xs hover:shadow-md active:scale-[0.98] transition-all text-left flex flex-col justify-between group cursor-pointer"
                               >
                                 <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-[#F7FCFA] dark:bg-stone-900 mb-1.5">
-                                  <img
+                                  <LazyProductImage
                                     src={product.image}
                                     alt={product.name}
+                                    fallbackSrc={prodWhiteSneakersImg}
                                     className="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform duration-300"
                                   />
                                   {product.reviewsCount > 0 && (
@@ -3099,9 +3116,10 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                                   className="bg-white dark:bg-[#211A17] rounded-2xl p-2.5 border border-orange-100/80 dark:border-stone-800 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer"
                                 >
                                   <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-[#FFF9F2] dark:bg-stone-900 mb-2">
-                                    <img
+                                    <LazyProductImage
                                       src={product.image}
                                       alt={product.name}
+                                      fallbackSrc={prodWhiteSneakersImg}
                                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                     />
 
@@ -3257,7 +3275,10 @@ export const MainScreen: React.FC<MainScreenProps> = ({
             </aside>
 
             {/* Right Pane: Subcategories & Product Cards Grid */}
-            <div className="flex-1 overflow-y-auto p-2.5 pb-24 no-scrollbar space-y-2.5">
+            <div
+              ref={categoriesScrollPaneRef}
+              className="flex-1 overflow-y-auto p-2.5 pb-24 no-scrollbar space-y-2.5"
+            >
               {/* Category Header Banner */}
               <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#FFF4E8] dark:bg-[#211A17] border border-orange-100 dark:border-stone-800/70">
                 <div>
@@ -3365,21 +3386,31 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                   label="Loading category products"
                 />
               ) : filteredProducts.length > 0 ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {filteredProducts.map((product) => (
+                <LazyCatalogGrid
+                  items={filteredProducts}
+                  getKey={(product) => product.id}
+                  resetKey={`cat:${selectedCategory}:${sortBy}:${minPriceFilter ?? ''}:${maxPriceFilter ?? ''}:${searchQuery}`}
+                  initialCount={8}
+                  batchSize={8}
+                  columnsClassName="grid grid-cols-2 gap-2"
+                  scrollContainerRef={categoriesScrollPaneRef}
+                  skeletonVariant="compact"
+                  skeletonGapClass="gap-2"
+                  renderItem={(product, idx) => (
                     <div
-                      key={product.id}
                       onClick={() => {
                         haptics.light();
                         openProductDetail(product);
                       }}
-                      className="bg-white dark:bg-[#211A17] rounded-2xl p-2 border border-orange-100/80 dark:border-stone-800/80 shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group active:scale-[0.98]"
+                      className="h-full bg-white dark:bg-[#211A17] rounded-2xl p-2 border border-orange-100/80 dark:border-stone-800/80 shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group active:scale-[0.98]"
                     >
                       {/* Product Image Zone */}
                       <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-[#FFF9F2] dark:bg-stone-900 mb-1.5">
-                        <img
+                        <LazyProductImage
                           src={product.image}
                           alt={product.name}
+                          eager={idx < 4}
+                          fallbackSrc={prodWhiteSneakersImg}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                         {product.originalPrice > product.price && (
@@ -3466,8 +3497,8 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                         </button>
                       </div>
                     </div>
-                  ))}
-                </div>
+                  )}
+                />
               ) : (
                 <div className="py-12 px-3 text-center bg-[#FFF4E8] dark:bg-[#211A17] rounded-2xl border border-dashed border-orange-200 dark:border-stone-800">
                   <div className="w-10 h-10 mx-auto rounded-full bg-orange-100/70 dark:bg-stone-800 flex items-center justify-center text-[#FF5722] mb-2">
@@ -3612,7 +3643,12 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                     className="bg-white dark:bg-[#211A17] rounded-2xl p-2.5 border border-orange-100/80 dark:border-stone-800 shadow-xs flex flex-col justify-between hover:shadow-md transition-all cursor-pointer group"
                   >
                     <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-orange-50/40 dark:bg-[#181311] mb-2">
-                      <img src={product.image} alt={product.name} className="w-full h-full object-cover" />
+                      <LazyProductImage
+                        src={product.image}
+                        alt={product.name}
+                        fallbackSrc={prodWhiteSneakersImg}
+                        className="w-full h-full object-cover"
+                      />
                       {product.originalPrice > product.price && (
                         <span className="absolute top-1.5 left-1.5 bg-[#FF5722] text-white text-[9px] font-black px-1.5 py-0.5 rounded-md shadow-xs">
                           {product.discount}
@@ -6429,15 +6465,17 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                         key={item.id}
                         className="p-2.5 rounded-2xl bg-[#FFF4E8]/40 dark:bg-[#181311] border border-orange-100 dark:border-stone-800 flex items-center gap-3"
                       >
-                        <img
+                        <LazyProductImage
                           src={item.image}
                           alt={item.name}
+                          fallbackSrc={prodWhiteSneakersImg}
+                          wrapperClassName="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 cursor-pointer bg-[#FFF9F2] dark:bg-stone-900"
+                          className="w-full h-full object-cover"
                           onClick={() => {
                             haptics.light();
                             setIsWishlistModalOpen(false);
                             openProductDetail(item);
                           }}
-                          className="w-14 h-14 rounded-xl object-cover shrink-0 cursor-pointer"
                         />
                         <div className="flex-1 min-w-0">
                           <h4

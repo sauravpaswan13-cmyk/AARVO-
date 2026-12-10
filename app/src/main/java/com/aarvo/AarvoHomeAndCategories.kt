@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +59,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,9 +78,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.aarvo.data.Product
 import com.aarvo.network.AarvoApiClient
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -281,7 +288,32 @@ fun PreviewHomeScreen(
         sortProductsByMode(priceFiltered, sortMode, query)
     }
 
+    val homeLazyListState = rememberLazyListState()
+    var searchVisibleLimit by remember(query, selectedCategory, sortMode, minPrice, maxPrice) {
+        mutableIntStateOf(12)
+    }
+    val visibleSearchRows = remember(searchProducts, searchVisibleLimit) {
+        searchProducts.take(searchVisibleLimit).chunked(2)
+    }
+
+    LaunchedEffect(homeLazyListState, query, searchProducts.size) {
+        if (query.isBlank() || searchProducts.isEmpty()) return@LaunchedEffect
+        snapshotFlow {
+            val info = homeLazyListState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 3
+        }
+            .distinctUntilChanged()
+            .filter { it }
+            .collect {
+                if (searchVisibleLimit < searchProducts.size) {
+                    searchVisibleLimit = (searchVisibleLimit + 12).coerceAtMost(searchProducts.size)
+                }
+            }
+    }
+
     LazyColumn(
+        state = homeLazyListState,
         modifier = Modifier
             .fillMaxSize()
             .background(bgCol)
@@ -540,7 +572,11 @@ fun PreviewHomeScreen(
                     }
                 }
             } else {
-                items(searchProducts.chunked(2)) { rowPair ->
+                items(
+                    items = visibleSearchRows,
+                    key = { row -> "search_row_${row.joinToString("_") { it.id.toString() }}" },
+                    contentType = { "catalog_grid_row" }
+                ) { rowPair ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -571,6 +607,11 @@ fun PreviewHomeScreen(
                             }
                         }
                         if (rowPair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                if (searchVisibleLimit < searchProducts.size) {
+                    item(key = "search_lazy_loader", contentType = "catalog_skeleton_row") {
+                        ProductSkeletonGridRow(isDarkTheme = isDarkTheme, horizontalSpacingDp = 10)
                     }
                 }
             }
@@ -1281,6 +1322,32 @@ fun ProductCardSkeleton(isDarkTheme: Boolean = false) {
 }
 
 @Composable
+fun LazyCatalogImage(
+    imageUrl: String?,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+    targetPx: Int = 360
+) {
+    val context = LocalContext.current
+    val request = remember(imageUrl, targetPx, context) {
+        ImageRequest.Builder(context)
+            .data(imageUrl)
+            .size(targetPx, targetPx)
+            .crossfade(160)
+            .memoryCachePolicy(CachePolicy.ENABLED)
+            .diskCachePolicy(CachePolicy.ENABLED)
+            .build()
+    }
+    AsyncImage(
+        model = request,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        contentScale = contentScale
+    )
+}
+
+@Composable
 fun PreviewProductCard(
     product: Product,
     isSaved: Boolean,
@@ -1313,11 +1380,12 @@ fun PreviewProductCard(
                 contentAlignment = Alignment.Center
             ) {
                 if (!product.imageUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = product.imageUrl,
+                    LazyCatalogImage(
+                        imageUrl = product.imageUrl,
                         contentDescription = product.name,
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                        contentScale = ContentScale.Crop,
+                        targetPx = 360
                     )
                 } else {
                     Text(product.emoji.ifBlank { "🛍️" }, fontSize = 42.sp)
@@ -1588,6 +1656,32 @@ fun PreviewCategoriesExplorerScreen(
         sortProductsByMode(priceFiltered, sortMode, "")
     }
 
+    val categoryGridState = rememberLazyListState()
+    var visibleLimit by remember(selectedCategory, sortMode, minPrice, maxPrice) {
+        mutableIntStateOf(12)
+    }
+    val visibleRows = remember(filteredProducts, visibleLimit) {
+        filteredProducts.take(visibleLimit).chunked(2)
+    }
+
+    LaunchedEffect(selectedCategory, sortMode, minPrice, maxPrice) {
+        categoryGridState.scrollToItem(0)
+    }
+
+    LaunchedEffect(categoryGridState, filteredProducts.size, visibleLimit) {
+        if (filteredProducts.isEmpty() || visibleLimit >= filteredProducts.size) return@LaunchedEffect
+        snapshotFlow {
+            val info = categoryGridState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 3
+        }
+            .distinctUntilChanged()
+            .filter { it }
+            .collect {
+                visibleLimit = (visibleLimit + 12).coerceAtMost(filteredProducts.size)
+            }
+    }
+
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -1648,8 +1742,9 @@ fun PreviewCategoriesExplorerScreen(
             }
         }
 
-        // Right Pane: Category Banner + Live 2-Column Products Grid
+        // Right Pane: Category Banner + Lazy Paged 2-Column Products Grid
         LazyColumn(
+            state = categoryGridState,
             modifier = Modifier.weight(1f).fillMaxHeight(),
             contentPadding = PaddingValues(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1769,7 +1864,11 @@ fun PreviewCategoriesExplorerScreen(
                     }
                 }
             } else {
-                items(filteredProducts.chunked(2)) { rowPair ->
+                items(
+                    items = visibleRows,
+                    key = { row -> "cat_row_${row.joinToString("_") { it.id.toString() }}" },
+                    contentType = { "catalog_grid_row" }
+                ) { rowPair ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1797,6 +1896,11 @@ fun PreviewCategoriesExplorerScreen(
                             }
                         }
                         if (rowPair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                if (visibleLimit < filteredProducts.size) {
+                    item(key = "cat_lazy_loader", contentType = "catalog_skeleton_row") {
+                        ProductSkeletonGridRow(isDarkTheme = isDarkTheme, horizontalSpacingDp = 8)
                     }
                 }
             }
@@ -2137,11 +2241,12 @@ private fun AndroidStillLookingZone(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (!product.imageUrl.isNullOrBlank()) {
-                                            AsyncImage(
-                                                model = product.imageUrl,
+                                            LazyCatalogImage(
+                                                imageUrl = product.imageUrl,
                                                 contentDescription = product.name,
                                                 modifier = Modifier.fillMaxSize().padding(3.dp),
-                                                contentScale = ContentScale.Fit
+                                                contentScale = ContentScale.Fit,
+                                                targetPx = 280
                                             )
                                         } else {
                                             Text(product.emoji.ifBlank { "🛍️" }, fontSize = 22.sp)
@@ -2299,11 +2404,12 @@ private fun AndroidBrandsSpotlightZone(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (!product.imageUrl.isNullOrBlank()) {
-                                            AsyncImage(
-                                                model = product.imageUrl,
+                                            LazyCatalogImage(
+                                                imageUrl = product.imageUrl,
                                                 contentDescription = product.name,
                                                 modifier = Modifier.fillMaxSize().padding(3.dp),
-                                                contentScale = ContentScale.Fit
+                                                contentScale = ContentScale.Fit,
+                                                targetPx = 280
                                             )
                                         } else {
                                             Text(product.emoji.ifBlank { "🛍️" }, fontSize = 22.sp)
@@ -2475,11 +2581,12 @@ private fun AndroidTopValueDealsZone(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (!product.imageUrl.isNullOrBlank()) {
-                                            AsyncImage(
-                                                model = product.imageUrl,
+                                            LazyCatalogImage(
+                                                imageUrl = product.imageUrl,
                                                 contentDescription = product.name,
                                                 modifier = Modifier.fillMaxSize().padding(3.dp),
-                                                contentScale = ContentScale.Fit
+                                                contentScale = ContentScale.Fit,
+                                                targetPx = 280
                                             )
                                         } else {
                                             Text(product.emoji.ifBlank { "🛍️" }, fontSize = 22.sp)
@@ -2623,11 +2730,12 @@ private fun AndroidSuggestedForYouZone(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (!product.imageUrl.isNullOrBlank()) {
-                                            AsyncImage(
-                                                model = product.imageUrl,
+                                            LazyCatalogImage(
+                                                imageUrl = product.imageUrl,
                                                 contentDescription = product.name,
                                                 modifier = Modifier.fillMaxSize().padding(3.dp),
-                                                contentScale = ContentScale.Fit
+                                                contentScale = ContentScale.Fit,
+                                                targetPx = 280
                                             )
                                         } else {
                                             Text(product.emoji.ifBlank { "🛍️" }, fontSize = 22.sp)

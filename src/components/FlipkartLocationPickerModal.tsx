@@ -22,6 +22,7 @@ import {
   ShiprocketServiceabilityResult,
 } from '../utils/shiprocketServiceability';
 import { haptics } from '../utils/haptics';
+import { FreeOsmLocationPicker, OsmPlaceSuggestion } from './FreeOsmLocationPicker';
 
 interface LatLngLiteral {
   lat: number;
@@ -566,40 +567,37 @@ export const FlipkartLocationPickerModal: React.FC<FlipkartLocationPickerModalPr
               </div>
             </APIProvider>
           ) : (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={fallbackSearchQuery}
-                  onChange={(e) => setFallbackSearchQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleFallbackForwardSearch();
-                    }
-                  }}
-                  placeholder="Search street, locality, landmark or city..."
-                  className="flex-1 text-xs px-3 py-2 rounded-xl bg-white dark:bg-[#211A17] border border-orange-200/80 dark:border-stone-700 text-slate-900 dark:text-white outline-none focus:border-[#FF5722]"
-                />
-                <button
-                  type="button"
-                  disabled={isGeocoding}
-                  onClick={handleFallbackForwardSearch}
-                  className="px-3 py-2 rounded-xl bg-[#FF5722] text-white text-xs font-bold cursor-pointer shrink-0"
-                >
-                  {isGeocoding ? '…' : 'Find'}
-                </button>
-              </div>
-              <button
-                type="button"
-                disabled={isDetectingLocation}
-                onClick={handleUseCurrentLocation}
-                className="w-full py-2 px-3 rounded-xl bg-white dark:bg-[#211A17] border border-orange-200/70 dark:border-stone-700 text-xs font-bold text-[#FF5722] flex items-center justify-center gap-1.5 hover:bg-orange-50/70 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-              >
-                <LocateFixed className="w-3.5 h-3.5" />
-                <span>{isDetectingLocation ? 'Detecting GPS location...' : 'Use Current Location (GPS)'}</span>
-              </button>
-            </div>
+            <FreeOsmLocationPicker
+              center={mapCenter}
+              pinPosition={pinPosition}
+              zoom={hasLockedPin ? mapZoom : DEFAULT_INDIA_ZOOM}
+              hasLockedPin={hasLockedPin}
+              searchQuery={fallbackSearchQuery}
+              isGeocoding={isGeocoding}
+              isDetectingLocation={isDetectingLocation}
+              onSearchQueryChange={setFallbackSearchQuery}
+              onSubmitSearch={handleFallbackForwardSearch}
+              onSelectSuggestion={(sug: OsmPlaceSuggestion) => {
+                applyGeocodedFields(
+                  {
+                    formattedAddress: `${sug.label}, ${sug.sublabel}`,
+                    line1: sug.line1,
+                    line2: '',
+                    city: sug.city,
+                    state: sug.state,
+                    postalCode: sug.postalCode,
+                    lat: sug.lat,
+                    lng: sug.lng,
+                  },
+                  { lat: sug.lat, lng: sug.lng }
+                );
+                if (!sug.postalCode) {
+                  reverseGeocodeCoords(sug.lat, sug.lng);
+                }
+              }}
+              onPinMoved={reverseGeocodeCoords}
+              onRequestCurrentLocation={handleUseCurrentLocation}
+            />
           )}
 
           {(isGeocoding || resolvedBanner) && (
@@ -607,7 +605,9 @@ export const FlipkartLocationPickerModal: React.FC<FlipkartLocationPickerModalPr
               <Navigation className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
               <div className="min-w-0 flex-1">
                 <span className="font-bold text-slate-900 dark:text-white block">
-                  {isGeocoding ? 'Fetching street & pincode from Google Maps…' : 'Selected Map Pin'}
+                  {isGeocoding
+                    ? `Fetching street & pincode from ${mapsApiKey ? 'Google Maps' : 'map'}…`
+                    : 'Selected Map Pin'}
                 </span>
                 {resolvedBanner && !isGeocoding && (
                   <p className="text-[10px] text-slate-600 dark:text-slate-300 leading-snug">

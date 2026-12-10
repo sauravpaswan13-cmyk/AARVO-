@@ -81,3 +81,10 @@
   }
 }
 
+/* Defer offscreen catalog card layout and paint to reduce mobile memory usage */
+.catalog-lazy-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 256px;
+}
+
+

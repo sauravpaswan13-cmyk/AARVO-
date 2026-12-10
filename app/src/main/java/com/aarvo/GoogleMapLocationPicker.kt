@@ -6,6 +6,10 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.Location
+import android.view.MotionEvent
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -51,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -64,6 +69,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.aarvo.network.AarvoApiClient
 import com.google.android.gms.location.LocationServices
@@ -262,38 +268,73 @@ fun InteractiveGoogleMapViewport(
                 }
             }
         } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFFFF5722).copy(alpha = 0.14f),
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        LocationPinVectorIcon(tint = Color(0xFFFF5722), modifier = Modifier.size(22.dp))
+            val latestOnPinMoved by rememberUpdatedState(onPinMoved)
+            var pageLoaded by remember { mutableStateOf(false) }
+            var lastPushedLatLng by remember { mutableStateOf<LatLng?>(null) }
+            val startLat = initialTarget.latitude
+            val startLng = initialTarget.longitude
+            val startZoom = if (pickedLatLng != null) "15.5" else "4.2"
+            val startPinned = if (pickedLatLng != null) "1" else "0"
+            val darkFlag = if (isDarkTheme) "1" else "0"
+
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        @SuppressLint("SetJavaScriptEnabled")
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.allowFileAccess = false
+                        setOnTouchListener { v, event ->
+                            when (event.actionMasked) {
+                                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
+                                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                                    v.parent?.requestDisallowInterceptTouchEvent(false)
+                            }
+                            false
+                        }
+                        addJavascriptInterface(
+                            object {
+                                @JavascriptInterface
+                                fun onPinSelected(lat: Double, lng: Double) {
+                                    post {
+                                        val next = LatLng(lat, lng)
+                                        lastPushedLatLng = next
+                                        latestOnPinMoved(next)
+                                    }
+                                }
+                            },
+                            "AarvoMapBridge"
+                        )
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                pageLoaded = true
+                                val current = pickedLatLng
+                                if (current != null) {
+                                    lastPushedLatLng = current
+                                    view?.evaluateJavascript(
+                                        "window.setDeliveryPin(${current.latitude}, ${current.longitude}, 16);",
+                                        null
+                                    )
+                                }
+                            }
+                        }
+                        loadUrl(
+                            "file:///android_asset/free_map.html?lat=$startLat&lng=$startLng&zoom=$startZoom&pinned=$startPinned&dark=$darkFlag"
+                        )
+                    }
+                },
+                update = { webView ->
+                    if (pageLoaded && pickedLatLng != null && pickedLatLng != lastPushedLatLng) {
+                        lastPushedLatLng = pickedLatLng
+                        webView.evaluateJavascript(
+                            "window.setDeliveryPin(${pickedLatLng.latitude}, ${pickedLatLng.longitude}, 16);",
+                            null
+                        )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Use Current Location or Search Area",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isDarkTheme) Color.White else Color(0xFF0F172A)
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    if (pickedSnippet.isNotBlank()) pickedSnippet else "Interactive map tiles activate once Google Maps Android API key is set in build secrets.",
-                    fontSize = 10.sp,
-                    color = if (isDarkTheme) Color(0xFFCBBDB4) else Color(0xFF64748B),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            )
         }
 
         // Top floating instruction chip
@@ -307,7 +348,7 @@ fun InteractiveGoogleMapViewport(
                 .padding(8.dp)
         ) {
             Text(
-                text = if (hasMapsKey) "Tap map or drag pin to set exact delivery spot" else "GPS & Address Lookup Ready",
+                text = "Tap map or drag pin to set exact delivery spot",
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isDarkTheme) Color(0xFFFAF3EE) else Color(0xFF334155),
