@@ -19,7 +19,7 @@
 
 /* Product-level merchandising priority controls */
 .merch-pin-order{display:grid;gap:8px;margin-top:12px}
-.merch-pin-row{display:grid;grid-template-columns:42px minmax(0,1fr) 76px;align-items:center;gap:10px;padding:10px 12px;border:1px solid #343440;border-radius:12px;background:linear-gradient(110deg,#1b1b24,#14141a)}
+.merch-pin-row{display:grid;grid-template-columns:42px minmax(0,1fr) 130px;align-items:center;gap:10px;padding:10px 12px;border:1px solid #343440;border-radius:12px;background:linear-gradient(110deg,#1b1b24,#14141a)}
 .merch-pin-position{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#ffeadb;color:#a84312;font-weight:900}
 .merch-pin-name{min-width:0;font-size:13px;font-weight:750;overflow-wrap:anywhere}
 .merch-pin-meta{font-size:11px;color:#aaa;margin-top:3px}
@@ -27,7 +27,7 @@
 .merch-pin-controls button{width:34px;height:34px;margin:0;padding:0;border-radius:9px;background:#292934;color:#fff;border:1px solid #484855;font-size:16px}
 .merch-pin-controls button:disabled{opacity:.3;cursor:not-allowed}
 .merch-pin-position-input{width:48px;margin:0;padding:7px 4px;text-align:center}
-@media(max-width:560px){.merch-pin-row{grid-template-columns:36px minmax(0,1fr) 72px;padding:9px}.merch-pin-controls button{width:32px;height:32px}}
+@media(max-width:560px){.merch-pin-row{grid-template-columns:36px minmax(0,1fr) 122px;padding:9px}.merch-pin-controls button{width:32px;height:32px}}
 
 </style></head>
 <body><main class="wrap">
@@ -223,7 +223,7 @@ async function loadMerchandising(){
 function getMerchPinIds(key){
  const inp=document.getElementById('merch-pins-'+key);
  if(!inp)return [];
- return Array.from(new Set(inp.value.split(',').map(x=>x.trim()).filter(x=>/^\\d+$/.test(x)))).slice(0,16);
+ return Array.from(new Set(inp.value.split(',').map(x=>x.trim()).filter(x=>/^\d+$/.test(x)))).slice(0,16);
 }
 function renderMerchPinOrder(key){
  const host=document.getElementById('merch-pin-order-'+key);if(!host)return;
