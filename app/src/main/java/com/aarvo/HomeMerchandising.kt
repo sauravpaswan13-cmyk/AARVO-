@@ -171,7 +171,7 @@ fun parseRemoteMerchandisingSections(
                 subtitle = subtitle,
                 badgeText = badgeText,
                 enabled = if (obj.isNull("enabled")) base?.enabled ?: true else obj.optBoolean("enabled", true),
-                maxItems = obj.optInt("maxItems", base?.maxItems ?: 3).coerceIn(1, 100),
+                maxItems = obj.optInt("maxItems", base?.maxItems ?: 3).coerceIn(1, 200),
                 sortOrder = obj.optInt("sortOrder", base?.sortOrder ?: i),
                 pinnedProductIds = pinnedIds
             )
