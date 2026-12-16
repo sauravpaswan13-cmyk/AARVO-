@@ -17,6 +17,9 @@
 .shiprocket-bottom{margin-top:20px;padding-top:15px;border-top:1px solid #ffffff18}.shiprocket-note{font-size:12px;color:#b9b0aa}.shiprocket-button{display:inline-flex;align-items:center;justify-content:center;gap:12px;width:auto;min-width:225px;margin:0;padding:13px 18px;border:0;border-radius:12px;background:linear-gradient(110deg,#ffb35d,#ff781d);color:#241307;font-weight:850;box-shadow:0 7px 20px #ff811933}.shiprocket-button:disabled{opacity:.6}.shiprocket-button span{font-size:18px}.shiprocket-status{margin-top:13px;padding:10px 12px;border:1px solid #ffffff16;border-radius:10px;background:#090d12aa;color:#d5d0cc;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
 @media(max-width:640px){.shiprocket-panel{padding:17px;margin-bottom:14px}.shiprocket-head,.shiprocket-bottom{align-items:stretch;flex-direction:column}.shiprocket-brand{align-items:flex-start}.shiprocket-mark{flex-basis:46px;width:46px;height:46px;border-radius:13px}.shiprocket-brand h2{font-size:18px}.shiprocket-live-tag{align-self:flex-start}.shiprocket-button{width:100%;min-width:0}.shiprocket-note{line-height:1.5}}
 
+/* Simple Home merchandising manager */
+.merch-intro{padding:13px 15px;border:1px solid #3a3544;border-radius:13px;background:#201b29;margin:12px 0;line-height:1.5}.merch-zone{background:#121218;border:1px solid #343440;border-radius:18px;padding:18px}.merch-zone-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.merch-zone-head h3{margin:0}.merch-zone-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.merch-add-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}.merch-add-row button{width:auto;white-space:nowrap;margin:10px 0 0}.merch-product-row{display:grid;grid-template-columns:38px minmax(0,1fr) 104px;align-items:center;gap:10px;padding:10px;border:1px solid #343440;border-radius:12px;background:#1a1a22;margin-top:8px}.merch-product-actions{display:flex;gap:5px}.merch-product-actions button{width:30px;height:32px;padding:0;margin:0;background:#292934;color:#fff}.merch-product-actions .remove{color:#ffb8bd}.merch-product-count{font-size:12px;color:#bcbcc8;margin-top:6px}
+
 /* Product-level merchandising priority controls */
 .merch-pin-order{display:grid;gap:8px;margin-top:12px}
 .merch-pin-row{display:grid;grid-template-columns:42px minmax(0,1fr) 130px;align-items:center;gap:10px;padding:10px 12px;border:1px solid #343440;border-radius:12px;background:linear-gradient(110deg,#1b1b24,#14141a)}
@@ -213,9 +216,8 @@ async function loadMerchandising(){
   m.textContent=sections.length+' merchandising zones • '+cachedMerchProducts.length+' published products available';
   const themes={still_looking:'Periwinkle Frost',brands_spotlight:'Pearl Rose Studio',top_value_deals:'Golden Amber Grid',suggested_for_you:'Mint-Sage Botanical',more_products:'Warm Terracotta Sand'};
   list.innerHTML=sections.map(s=>{
-   const pinnedStr=(s.pinnedProductIds||[]).join(', ');
    const opts=cachedMerchProducts.map(p=>'<option value="'+esc(p.id)+'">#'+esc(p.id)+' • '+esc(p.name)+' ('+moneyPaise(p.price_paise)+')</option>').join('');
-   return '<div class="card" style="background:#121218"><div class="top" style="margin-bottom:8px"><div><h3 style="margin:0">'+esc(s.title)+'</h3><div class="muted">Zone: <b>'+esc(s.id)+'</b> • Background Theme: <b>'+esc(themes[s.id]||'Custom')+'</b></div></div><span class="pill '+(s.enabled?'good':'bad')+'">'+(s.enabled?'VISIBLE':'HIDDEN')+'</span></div><div class="grid"><div><label>Title</label><input id="merch-title-'+esc(s.id)+'" value="'+esc(s.title)+'"></div><div><label>Subtitle</label><input id="merch-sub-'+esc(s.id)+'" value="'+esc(s.subtitle||'')+'"></div><div><label>Theme Badge</label><input id="merch-badge-'+esc(s.id)+'" value="'+esc(s.badgeText||'')+'"></div><div><label>Status</label><select id="merch-en-'+esc(s.id)+'"><option value="true"'+(s.enabled?' selected':'')+'>Visible on Home</option><option value="false"'+(!s.enabled?' selected':'')+'>Hidden</option></select></div><div><label>Card Limit</label><input id="merch-max-'+esc(s.id)+'" type="number" min="2" max="16" value="'+Number(s.maxItems||3)+'"></div><div><label>Sort Order</label><input id="merch-order-'+esc(s.id)+'" type="number" min="0" max="20" value="'+Number(s.sortOrder||0)+'"></div></div><div style="margin-top:10px"><label>Admin-Pinned Product IDs (only Admin-pinned products appear on Home; leave blank to keep zone hidden)</label><input id="merch-pins-'+esc(s.id)+'" value="'+esc(pinnedStr)+'" placeholder="e.g. 12, 18, 25" oninput="renderMerchPinOrder('+inlineArg(s.id)+')"><select onchange="appendMerchPin('+inlineArg(s.id)+',this.value);this.value=\'\'"><option value="">+ Quick add published product to '+esc(s.id)+'…</option>'+opts+'</select><div class="muted" style="margin-top:8px;font-size:12px">Product display order — use arrows or enter a position number. This order is reflected in the AARVO Home section.</div><div id="merch-pin-order-'+esc(s.id)+'" class="merch-pin-order"></div></div><div class="actions" style="margin-top:12px"><button class="approve" onclick="saveMerchSection('+inlineArg(s.id)+')">Save '+esc(s.id)+' Live</button></div><div id="merch-msg-'+esc(s.id)+'" class="muted" style="margin-top:6px"></div></div>';
+   return '<div class="merch-zone"><div class="merch-zone-head"><div><h3>'+esc(s.title)+'</h3><div class="muted">Home section: '+esc(s.id)+' · '+esc(themes[s.id]||'AARVO theme')+'</div></div><span class="pill '+(s.enabled?'good':'bad')+'">'+(s.enabled?'VISIBLE':'HIDDEN')+'</span></div><div class="merch-intro">Is section mein jo products chunenge, wahi yahan dikhenge. ↑ ↓ se unka order badlein. Sabse upar wala product pehle dikhega.</div><div class="merch-zone-grid"><div><label>Section title</label><input id="merch-title-'+esc(s.id)+'" value="'+esc(s.title)+'"></div><div><label>Short description</label><input id="merch-sub-'+esc(s.id)+'" value="'+esc(s.subtitle||'')+'"></div><div><label>Badge (optional)</label><input id="merch-badge-'+esc(s.id)+'" value="'+esc(s.badgeText||'')+'"></div><div><label>Show on Home?</label><select id="merch-en-'+esc(s.id)+'"><option value="true"'+(s.enabled?' selected':'')+'>Yes, show</option><option value="false"'+(!s.enabled?' selected':'')+'>No, hide</option></select></div><div><label>Maximum product cards</label><input id="merch-max-'+esc(s.id)+'" type="number" min="1" max="100" value="'+Number(s.maxItems||3)+'"></div><div><label>Section position (1 = first)</label><input id="merch-order-'+esc(s.id)+'" type="number" min="0" max="20" value="'+Number(s.sortOrder||0)+'"></div></div><div style="margin-top:14px"><label><b>1. Add product</b></label><div class="merch-add-row"><select id="merch-add-'+esc(s.id)+'"><option value="">Choose a published product…</option>'+opts+'</select><button type="button" class="approve" onclick="addMerchProduct('+inlineArg(s.id)+')">+ Add product</button></div><div class="merch-product-count" id="merch-count-'+esc(s.id)+'"></div><div style="margin-top:14px"><b>2. Arrange products</b><div class="muted" style="font-size:12px;margin-top:4px">↑ Move up · ↓ Move down · × Remove</div><div id="merch-pin-order-'+esc(s.id)+'" class="merch-pin-order"></div></div></div><div class="actions" style="margin-top:14px"><button class="approve" onclick="saveMerchSection('+inlineArg(s.id)+')">Save this Home section</button></div><div id="merch-msg-'+esc(s.id)+'" class="muted" style="margin-top:8px"></div></div>';
   }).join('');
   sections.forEach(s=>renderMerchPinOrder(s.id));
  }catch(e){m.className='err';m.textContent='Could not load merchandising zones: '+e.message}
@@ -223,17 +225,18 @@ async function loadMerchandising(){
 function getMerchPinIds(key){
  const inp=document.getElementById('merch-pins-'+key);
  if(!inp)return [];
- return Array.from(new Set(inp.value.split(',').map(x=>x.trim()).filter(x=>/^\d+$/.test(x)))).slice(0,16);
+ return Array.from(new Set(inp.value.split(',').map(x=>x.trim()).filter(x=>/^\d+$/.test(x)))).slice(0,100);
 }
 function renderMerchPinOrder(key){
  const host=document.getElementById('merch-pin-order-'+key);if(!host)return;
  const ids=getMerchPinIds(key);
- if(!ids.length){host.innerHTML='<div class="empty" style="padding:12px">No products selected. Use Quick add above or enter product IDs.</div>';return}
+ if(!ids.length){host.innerHTML='<div class="empty" style="padding:12px">Abhi koi product nahi chuna. Upar se product add karein.</div>';const count=document.getElementById('merch-count-'+key);if(count)count.textContent='0 products selected';return}
+ const count=document.getElementById('merch-count-'+key);if(count)count.textContent=ids.length+' product(s) selected';
  host.innerHTML=ids.map((id,index)=>{
   const p=cachedMerchProducts.find(item=>String(item.id)===id);
   const name=p?esc(p.name):'Product #'+esc(id);
   const meta=p?moneyPaise(p.price_paise)+' • '+esc(p.category||'Published product'):'Product details unavailable in current list';
-  return '<div class="merch-pin-row"><div class="merch-pin-position">'+(index+1)+'</div><div><div class="merch-pin-name">'+name+'</div><div class="merch-pin-meta">'+meta+'</div></div><div class="merch-pin-controls"><input class="merch-pin-position-input" type="number" min="1" max="'+ids.length+'" value="'+(index+1)+'" aria-label="Position for product '+esc(id)+'" onchange="setMerchPinPosition('+inlineArg(key)+','+index+',this.value)"><button type="button" title="Move up" aria-label="Move up" '+(index===0?'disabled':'')+' onclick="moveMerchPin('+inlineArg(key)+','+index+',-1)">↑</button><button type="button" title="Move down" aria-label="Move down" '+(index===ids.length-1?'disabled':'')+' onclick="moveMerchPin('+inlineArg(key)+','+index+',1)">↓</button></div></div>';
+  return '<div class="merch-product-row"><div class="merch-pin-position">'+(index+1)+'</div><div><div class="merch-pin-name">'+name+'</div><div class="merch-pin-meta">'+meta+'</div></div><div class="merch-product-actions"><button type="button" title="Move up" '+(index===0?'disabled':'')+' onclick="moveMerchPin('+inlineArg(key)+','+index+',-1)">↑</button><button type="button" title="Move down" '+(index===ids.length-1?'disabled':'')+' onclick="moveMerchPin('+inlineArg(key)+','+index+',1)">↓</button><button type="button" class="remove" title="Remove" onclick="removeMerchPin('+inlineArg(key)+','+index+')">×</button></div></div>';
  }).join('');
 }
 function writeMerchPinIds(key,ids){
@@ -250,26 +253,31 @@ function setMerchPinPosition(key,index,value){
  if(index<0||index>=ids.length)return;
  const item=ids.splice(index,1)[0];ids.splice(target,0,item);writeMerchPinIds(key,ids);
 }
-function appendMerchPin(key,id){
- if(!id)return;const ids=getMerchPinIds(key);
- if(!ids.includes(String(id))&&ids.length<16)ids.push(String(id));
- writeMerchPinIds(key,ids);
+function addMerchProduct(key){
+ const select=document.getElementById('merch-add-'+key),id=select?.value;if(!id)return;
+ const ids=getMerchPinIds(key);
+ if(ids.includes(String(id))){alert('Ye product is section mein pehle se hai.');select.value='';return;}
+ if(ids.length>=100){alert('Ek section mein maximum 100 products set kar sakte hain.');return;}
+ ids.push(String(id));writeMerchPinIds(key,ids);select.value='';
 }
+function removeMerchPin(key,index){const ids=getMerchPinIds(key);if(index<0||index>=ids.length)return;ids.splice(index,1);writeMerchPinIds(key,ids);}
 async function saveMerchSection(key){
  const statusEl=document.getElementById('merch-msg-'+key);
  statusEl.className='muted';statusEl.textContent='Saving live merchandising section…';
  try{
-  const pinnedProductIds=document.getElementById('merch-pins-'+key).value.split(',').map(x=>x.trim()).filter(Boolean);
+  const pinnedProductIds=getMerchPinIds(key);
+  const rawMax=Number(document.getElementById('merch-max-'+key).value);
+  const maxItems=Math.max(1,Math.min(100,Number.isFinite(rawMax)?Math.floor(rawMax):3));
   await api('/v1/admin/home/merchandising/'+encodeURIComponent(key),{method:'PUT',body:JSON.stringify({
    title:document.getElementById('merch-title-'+key).value.trim(),
    subtitle:document.getElementById('merch-sub-'+key).value.trim(),
    badgeText:document.getElementById('merch-badge-'+key).value.trim(),
    enabled:document.getElementById('merch-en-'+key).value==='true',
-   maxItems:Number(document.getElementById('merch-max-'+key).value)||3,
+   maxItems,
    sortOrder:Number(document.getElementById('merch-order-'+key).value)||0,
    pinnedProductIds
   })});
-  statusEl.className='ok';statusEl.textContent='Saved live! AARVO Home feed will reflect this update.';
+  statusEl.className='ok';statusEl.textContent='Saved! '+pinnedProductIds.length+' products selected. Home par maximum '+maxItems+' cards dikhenge.';
  }catch(e){statusEl.className='err';statusEl.textContent='Save failed: '+e.message}
 }
 
