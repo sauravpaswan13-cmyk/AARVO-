@@ -16,6 +16,19 @@
 .shiprocket-live-tag{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #80532f;border-radius:999px;color:#ffd0a3;font-size:10px;font-weight:800;letter-spacing:.08em;white-space:nowrap}.shiprocket-live-tag i{width:7px;height:7px;border-radius:50%;background:#ff9b48;box-shadow:0 0 10px #ff9b48}
 .shiprocket-bottom{margin-top:20px;padding-top:15px;border-top:1px solid #ffffff18}.shiprocket-note{font-size:12px;color:#b9b0aa}.shiprocket-button{display:inline-flex;align-items:center;justify-content:center;gap:12px;width:auto;min-width:225px;margin:0;padding:13px 18px;border:0;border-radius:12px;background:linear-gradient(110deg,#ffb35d,#ff781d);color:#241307;font-weight:850;box-shadow:0 7px 20px #ff811933}.shiprocket-button:disabled{opacity:.6}.shiprocket-button span{font-size:18px}.shiprocket-status{margin-top:13px;padding:10px 12px;border:1px solid #ffffff16;border-radius:10px;background:#090d12aa;color:#d5d0cc;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
 @media(max-width:640px){.shiprocket-panel{padding:17px;margin-bottom:14px}.shiprocket-head,.shiprocket-bottom{align-items:stretch;flex-direction:column}.shiprocket-brand{align-items:flex-start}.shiprocket-mark{flex-basis:46px;width:46px;height:46px;border-radius:13px}.shiprocket-brand h2{font-size:18px}.shiprocket-live-tag{align-self:flex-start}.shiprocket-button{width:100%;min-width:0}.shiprocket-note{line-height:1.5}}
+
+/* Product-level merchandising priority controls */
+.merch-pin-order{display:grid;gap:8px;margin-top:12px}
+.merch-pin-row{display:grid;grid-template-columns:42px minmax(0,1fr) 130px;align-items:center;gap:10px;padding:10px 12px;border:1px solid #343440;border-radius:12px;background:linear-gradient(110deg,#1b1b24,#14141a)}
+.merch-pin-position{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#ffeadb;color:#a84312;font-weight:900}
+.merch-pin-name{min-width:0;font-size:13px;font-weight:750;overflow-wrap:anywhere}
+.merch-pin-meta{font-size:11px;color:#aaa;margin-top:3px}
+.merch-pin-controls{display:flex;gap:5px;align-items:center}
+.merch-pin-controls button{width:34px;height:34px;margin:0;padding:0;border-radius:9px;background:#292934;color:#fff;border:1px solid #484855;font-size:16px}
+.merch-pin-controls button:disabled{opacity:.3;cursor:not-allowed}
+.merch-pin-position-input{width:48px;margin:0;padding:7px 4px;text-align:center}
+@media(max-width:560px){.merch-pin-row{grid-template-columns:36px minmax(0,1fr) 122px;padding:9px}.merch-pin-controls button{width:32px;height:32px}}
+
 </style></head>
 <body><main class="wrap">
 <section id="login" class="card login"><div class="brand">AARVO</div><h2>Private Admin</h2><p class="muted">This panel is separate from the customer Android app.</p><input id="email" type="email" placeholder="Admin email"><input id="password" type="password" placeholder="Admin password"><button id="loginBtn">Sign in as Admin</button><div id="loginMsg"></div></section>
@@ -202,15 +215,45 @@ async function loadMerchandising(){
   list.innerHTML=sections.map(s=>{
    const pinnedStr=(s.pinnedProductIds||[]).join(', ');
    const opts=cachedMerchProducts.map(p=>'<option value="'+esc(p.id)+'">#'+esc(p.id)+' • '+esc(p.name)+' ('+moneyPaise(p.price_paise)+')</option>').join('');
-   return '<div class="card" style="background:#121218"><div class="top" style="margin-bottom:8px"><div><h3 style="margin:0">'+esc(s.title)+'</h3><div class="muted">Zone: <b>'+esc(s.id)+'</b> • Background Theme: <b>'+esc(themes[s.id]||'Custom')+'</b></div></div><span class="pill '+(s.enabled?'good':'bad')+'">'+(s.enabled?'VISIBLE':'HIDDEN')+'</span></div><div class="grid"><div><label>Title</label><input id="merch-title-'+esc(s.id)+'" value="'+esc(s.title)+'"></div><div><label>Subtitle</label><input id="merch-sub-'+esc(s.id)+'" value="'+esc(s.subtitle||'')+'"></div><div><label>Theme Badge</label><input id="merch-badge-'+esc(s.id)+'" value="'+esc(s.badgeText||'')+'"></div><div><label>Status</label><select id="merch-en-'+esc(s.id)+'"><option value="true"'+(s.enabled?' selected':'')+'>Visible on Home</option><option value="false"'+(!s.enabled?' selected':'')+'>Hidden</option></select></div><div><label>Card Limit</label><input id="merch-max-'+esc(s.id)+'" type="number" min="2" max="16" value="'+Number(s.maxItems||3)+'"></div><div><label>Sort Order</label><input id="merch-order-'+esc(s.id)+'" type="number" min="0" max="20" value="'+Number(s.sortOrder||0)+'"></div></div><div style="margin-top:10px"><label>Admin-Pinned Product IDs (only Admin-pinned products appear on Home; leave blank to keep zone hidden)</label><input id="merch-pins-'+esc(s.id)+'" value="'+esc(pinnedStr)+'" placeholder="e.g. 12, 18, 25"><select onchange="appendMerchPin('+inlineArg(s.id)+',this.value);this.value=\'\'"><option value="">+ Quick add published product to '+esc(s.id)+'…</option>'+opts+'</select></div><div class="actions" style="margin-top:12px"><button class="approve" onclick="saveMerchSection('+inlineArg(s.id)+')">Save '+esc(s.id)+' Live</button></div><div id="merch-msg-'+esc(s.id)+'" class="muted" style="margin-top:6px"></div></div>';
+   return '<div class="card" style="background:#121218"><div class="top" style="margin-bottom:8px"><div><h3 style="margin:0">'+esc(s.title)+'</h3><div class="muted">Zone: <b>'+esc(s.id)+'</b> • Background Theme: <b>'+esc(themes[s.id]||'Custom')+'</b></div></div><span class="pill '+(s.enabled?'good':'bad')+'">'+(s.enabled?'VISIBLE':'HIDDEN')+'</span></div><div class="grid"><div><label>Title</label><input id="merch-title-'+esc(s.id)+'" value="'+esc(s.title)+'"></div><div><label>Subtitle</label><input id="merch-sub-'+esc(s.id)+'" value="'+esc(s.subtitle||'')+'"></div><div><label>Theme Badge</label><input id="merch-badge-'+esc(s.id)+'" value="'+esc(s.badgeText||'')+'"></div><div><label>Status</label><select id="merch-en-'+esc(s.id)+'"><option value="true"'+(s.enabled?' selected':'')+'>Visible on Home</option><option value="false"'+(!s.enabled?' selected':'')+'>Hidden</option></select></div><div><label>Card Limit</label><input id="merch-max-'+esc(s.id)+'" type="number" min="2" max="16" value="'+Number(s.maxItems||3)+'"></div><div><label>Sort Order</label><input id="merch-order-'+esc(s.id)+'" type="number" min="0" max="20" value="'+Number(s.sortOrder||0)+'"></div></div><div style="margin-top:10px"><label>Admin-Pinned Product IDs (only Admin-pinned products appear on Home; leave blank to keep zone hidden)</label><input id="merch-pins-'+esc(s.id)+'" value="'+esc(pinnedStr)+'" placeholder="e.g. 12, 18, 25" oninput="renderMerchPinOrder('+inlineArg(s.id)+')"><select onchange="appendMerchPin('+inlineArg(s.id)+',this.value);this.value=\'\'"><option value="">+ Quick add published product to '+esc(s.id)+'…</option>'+opts+'</select><div class="muted" style="margin-top:8px;font-size:12px">Product display order — use arrows or enter a position number. This order is reflected in the AARVO Home section.</div><div id="merch-pin-order-'+esc(s.id)+'" class="merch-pin-order"></div></div><div class="actions" style="margin-top:12px"><button class="approve" onclick="saveMerchSection('+inlineArg(s.id)+')">Save '+esc(s.id)+' Live</button></div><div id="merch-msg-'+esc(s.id)+'" class="muted" style="margin-top:6px"></div></div>';
   }).join('');
+  sections.forEach(s=>renderMerchPinOrder(s.id));
  }catch(e){m.className='err';m.textContent='Could not load merchandising zones: '+e.message}
 }
+function getMerchPinIds(key){
+ const inp=document.getElementById('merch-pins-'+key);
+ if(!inp)return [];
+ return Array.from(new Set(inp.value.split(',').map(x=>x.trim()).filter(x=>/^\d+$/.test(x)))).slice(0,16);
+}
+function renderMerchPinOrder(key){
+ const host=document.getElementById('merch-pin-order-'+key);if(!host)return;
+ const ids=getMerchPinIds(key);
+ if(!ids.length){host.innerHTML='<div class="empty" style="padding:12px">No products selected. Use Quick add above or enter product IDs.</div>';return}
+ host.innerHTML=ids.map((id,index)=>{
+  const p=cachedMerchProducts.find(item=>String(item.id)===id);
+  const name=p?esc(p.name):'Product #'+esc(id);
+  const meta=p?moneyPaise(p.price_paise)+' • '+esc(p.category||'Published product'):'Product details unavailable in current list';
+  return '<div class="merch-pin-row"><div class="merch-pin-position">'+(index+1)+'</div><div><div class="merch-pin-name">'+name+'</div><div class="merch-pin-meta">'+meta+'</div></div><div class="merch-pin-controls"><input class="merch-pin-position-input" type="number" min="1" max="'+ids.length+'" value="'+(index+1)+'" aria-label="Position for product '+esc(id)+'" onchange="setMerchPinPosition('+inlineArg(key)+','+index+',this.value)"><button type="button" title="Move up" aria-label="Move up" '+(index===0?'disabled':'')+' onclick="moveMerchPin('+inlineArg(key)+','+index+',-1)">↑</button><button type="button" title="Move down" aria-label="Move down" '+(index===ids.length-1?'disabled':'')+' onclick="moveMerchPin('+inlineArg(key)+','+index+',1)">↓</button></div></div>';
+ }).join('');
+}
+function writeMerchPinIds(key,ids){
+ const inp=document.getElementById('merch-pins-'+key);if(!inp)return;
+ inp.value=ids.join(', ');renderMerchPinOrder(key);
+}
+function moveMerchPin(key,index,delta){
+ const ids=getMerchPinIds(key),next=index+delta;
+ if(next<0||next>=ids.length)return;
+ const item=ids.splice(index,1)[0];ids.splice(next,0,item);writeMerchPinIds(key,ids);
+}
+function setMerchPinPosition(key,index,value){
+ const ids=getMerchPinIds(key),target=Math.max(1,Math.min(ids.length,Number(value)||1))-1;
+ if(index<0||index>=ids.length)return;
+ const item=ids.splice(index,1)[0];ids.splice(target,0,item);writeMerchPinIds(key,ids);
+}
 function appendMerchPin(key,id){
- if(!id)return;const inp=document.getElementById('merch-pins-'+key);
- const cur=inp.value.split(',').map(x=>x.trim()).filter(Boolean);
- if(!cur.includes(String(id)))cur.push(String(id));
- inp.value=cur.join(', ');
+ if(!id)return;const ids=getMerchPinIds(key);
+ if(!ids.includes(String(id))&&ids.length<16)ids.push(String(id));
+ writeMerchPinIds(key,ids);
 }
 async function saveMerchSection(key){
  const statusEl=document.getElementById('merch-msg-'+key);
