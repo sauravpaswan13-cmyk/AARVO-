@@ -165,7 +165,7 @@ export function loadMerchandisingConfig(): HomeMerchandisingSectionConfig[] {
         badgeText: safeBadge,
         enabled: typeof item.enabled === 'boolean' ? item.enabled : base.enabled,
         maxItems:
-          typeof item.maxItems === 'number' && item.maxItems >= 2 && item.maxItems <= 16
+          typeof item.maxItems === 'number' && item.maxItems >= 1 && item.maxItems <= 100
             ? item.maxItems
             : base.maxItems,
         sortOrder: typeof item.sortOrder === 'number' ? item.sortOrder : base.sortOrder,
@@ -229,7 +229,7 @@ export function mergeRemoteMerchandisingConfig(
         badgeText: safeBadge,
         enabled: typeof remote.enabled === 'boolean' ? remote.enabled : base.enabled,
         maxItems:
-          typeof remote.maxItems === 'number' && remote.maxItems >= 2 && remote.maxItems <= 16
+          typeof remote.maxItems === 'number' && remote.maxItems >= 1 && remote.maxItems <= 100
             ? remote.maxItems
             : base.maxItems,
         sortOrder: typeof remote.sortOrder === 'number' ? remote.sortOrder : base.sortOrder,
