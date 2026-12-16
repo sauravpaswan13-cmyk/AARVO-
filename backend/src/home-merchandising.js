@@ -63,13 +63,16 @@ export async function registerHomeMerchandising({ app, pool, requireRole, audit 
       subtitle TEXT NOT NULL DEFAULT '',
       badge_text TEXT NOT NULL DEFAULT '',
       enabled BOOLEAN NOT NULL DEFAULT true,
-      max_items INTEGER NOT NULL DEFAULT 3 CHECK (max_items BETWEEN 2 AND 16),
+      max_items INTEGER NOT NULL DEFAULT 3 CHECK (max_items BETWEEN 1 AND 200),
       sort_order INTEGER NOT NULL DEFAULT 0,
       pinned_product_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
       updated_by TEXT,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )
   `);
+
+  await pool.query(`ALTER TABLE aarvo_home_merchandising DROP CONSTRAINT IF EXISTS aarvo_home_merchandising_max_items_check`);
+  await pool.query(`ALTER TABLE aarvo_home_merchandising ADD CONSTRAINT aarvo_home_merchandising_max_items_check CHECK (max_items BETWEEN 1 AND 200)`);
 
   for (const seed of DEFAULT_MERCHANDISING_SECTIONS) {
     await pool.query(
@@ -172,7 +175,7 @@ export async function registerHomeMerchandising({ app, pool, requireRole, audit 
         FROM products p
         WHERE p.is_published = true AND p.stock_quantity > 0
         ORDER BY p.created_at DESC
-        LIMIT 200
+        LIMIT 500
       `)
     ).rows;
 
@@ -216,7 +219,7 @@ export async function registerHomeMerchandising({ app, pool, requireRole, audit 
       sectionKey === 'still_looking' || rawBadgeText.toLowerCase() === 'pink' ? '' : rawBadgeText;
     const enabled = body.enabled !== false;
     const maxItemsRaw = Number(body.maxItems ?? 3);
-    const maxItems = Number.isInteger(maxItemsRaw) ? Math.min(16, Math.max(2, maxItemsRaw)) : 3;
+    const maxItems = Number.isInteger(maxItemsRaw) ? Math.min(200, Math.max(1, maxItemsRaw)) : 3;
     const sortOrder = Number.isInteger(Number(body.sortOrder)) ? Number(body.sortOrder) : 0;
 
     const rawIds = Array.isArray(body.pinnedProductIds) ? body.pinnedProductIds : [];
@@ -226,7 +229,7 @@ export async function registerHomeMerchandising({ app, pool, requireRole, audit 
           .map((id) => String(id).trim())
           .filter((id) => /^\d+$/.test(id))
       )
-    ).slice(0, 16);
+    ).slice(0, 200);
 
     const updated = await pool.query(
       `UPDATE aarvo_home_merchandising
