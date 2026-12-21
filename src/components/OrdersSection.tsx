@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Package,
   Truck,
@@ -46,6 +47,16 @@ export interface OrderItem {
   category: string;
 }
 
+export interface OrderReturnRequest {
+  requestId: string;
+  type: 'refund' | 'replacement';
+  reason: string;
+  note?: string;
+  refundUpiId?: string;
+  status: 'Requested' | 'Pickup Scheduled' | 'Picked Up' | 'Completed';
+  requestedAt: string;
+}
+
 export interface Order {
   id: string;
   date: string;
@@ -64,6 +75,9 @@ export interface Order {
     description: string;
     completed: boolean;
   }[];
+  cancelReason?: string;
+  cancelledAt?: string;
+  returnRequest?: OrderReturnRequest;
 }
 
 interface OrdersSectionProps {
@@ -155,12 +169,14 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
     setTimeout(() => setReorderedSuccess(false), 2500);
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="order-detail-title"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
       {/* Blurred Backdrop */}
       <div
@@ -603,7 +619,8 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
@@ -654,12 +671,14 @@ export const LiveRiderTrackingModal: React.FC<LiveRiderTrackingModalProps> = ({
     setTimeout(() => setCopiedAwb(false), 2000);
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="rider-tracking-title"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
       <div
         onClick={() => {
@@ -797,7 +816,8 @@ export const LiveRiderTrackingModal: React.FC<LiveRiderTrackingModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

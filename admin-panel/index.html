@@ -4,91 +4,1009 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AARVO Admin</title>
 <style>
-:root{font-family:Inter,system-ui,sans-serif;background:#0b0b0f;color:#f5f5f7}*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#0b0b0f,#17121d);min-height:100vh}.wrap{max-width:1200px;margin:auto;padding:24px}.card{background:#17171d;border:1px solid #2c2c36;border-radius:18px;padding:20px;box-shadow:0 12px 40px #0006}.login{max-width:430px;margin:10vh auto}.brand{font-size:30px;font-weight:800;letter-spacing:.08em}.muted{color:#a8a8b3}input,button,textarea,select{width:100%;padding:12px 14px;border-radius:10px;border:1px solid #393944;background:#101015;color:#fff;margin-top:10px}button{background:#fff;color:#111;font-weight:700;cursor:pointer}button:disabled{opacity:.5}.hidden{display:none}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:20px}.logout{width:auto;background:transparent;color:#fff;border-color:#555}.nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}.nav button{width:auto;margin:0;background:#24242c;color:#ddd}.nav button.active{background:#fff;color:#111}.heroLink{display:inline-flex;align-items:center;text-decoration:none;width:auto;margin:0;padding:12px 14px;border-radius:10px;background:#24242c;color:#fff;border:1px solid #393944;font-weight:700}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:15px}.stat{font-size:28px;font-weight:800;margin-top:8px}.err{color:#ff7b7b;margin-top:12px}.ok{color:#75e0a0;margin-top:12px}.panel{display:none}.panel.active{display:block}.table{width:100%;border-collapse:collapse}.table th,.table td{text-align:left;padding:12px;border-bottom:1px solid #30303a;font-size:13px;vertical-align:top}.table th{color:#aaa}.pill{display:inline-block;padding:5px 8px;border-radius:999px;background:#282832;font-size:11px;font-weight:800}.pill.good{background:#143b2a;color:#75e0a0}.pill.warn{background:#46371a;color:#ffd477}.pill.bad{background:#431e25;color:#ff9aa5}.actions{display:flex;gap:7px}.actions button{width:auto;margin:0;padding:8px 10px}.approve{background:#d9ffe9}.reject{background:#ffdce0}.detail{line-height:1.7;color:#d5d5dd}.detail b{color:#fff}.empty{text-align:center;padding:25px;color:#aaa}
+:root{font-family:Inter,system-ui,-apple-system,sans-serif;background:#0b0b0f;color:#f5f5f7}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at top right,#1f1629 0%,#0b0b0f 55%);min-height:100vh}
+.wrap{max-width:1240px;margin:auto;padding:20px}
+.card{background:#17171d;border:1px solid #2c2c36;border-radius:18px;padding:18px;box-shadow:0 12px 40px #0006}
+.login{max-width:430px;margin:10vh auto}
+.brand{font-size:28px;font-weight:900;letter-spacing:.08em}
+.muted{color:#a8a8b3;font-size:13px}
+input,button,textarea,select{width:100%;padding:11px 13px;border-radius:10px;border:1px solid #393944;background:#101015;color:#fff;margin-top:8px;font-size:14px}
+button{background:#fff;color:#111;font-weight:700;cursor:pointer;transition:opacity .15s,transform .1s}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.sec{background:#24242c;color:#f5f5f7;border-color:#393944}
+button.accent{background:linear-gradient(120deg,#ffb35d,#ff781d);color:#201006;border:0;font-weight:800}
+button.sm{width:auto;margin:0;padding:7px 11px;font-size:12px;border-radius:8px}
+button.iconBtn{width:auto;min-width:34px;margin:0;padding:6px 9px;font-size:13px;border-radius:8px;background:#24242c;color:#fff;border:1px solid #3c3c4a}
+button.iconBtn:hover:not(:disabled){background:#343442}
+.hidden{display:none!important}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.logout{width:auto;margin:0;background:transparent;color:#fff;border-color:#555;padding:9px 14px}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+.nav button{width:auto;margin:0;background:#24242c;color:#ddd;padding:10px 14px;font-size:13px}
+.nav button.active{background:#fff;color:#111}
+.heroLink{display:inline-flex;align-items:center;text-decoration:none;width:auto;margin:0;padding:10px 14px;border-radius:10px;background:#24242c;color:#fff;border:1px solid #393944;font-weight:700;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.statCard{cursor:pointer;transition:border-color .15s,transform .12s}
+.statCard:hover{border-color:#ff8f3f;transform:translateY(-1px)}
+.stat{font-size:28px;font-weight:800;margin-top:6px}
+.err{color:#ff7b7b;margin-top:10px;font-size:13px}
+.ok{color:#75e0a0;margin-top:10px;font-size:13px}
+.panel{display:none}
+.panel.active{display:block}
+.table{width:100%;border-collapse:collapse}
+.table th,.table td{text-align:left;padding:12px;border-bottom:1px solid #30303a;font-size:13px;vertical-align:top}
+.table th{color:#aaa}
+.pill{display:inline-block;padding:4px 9px;border-radius:999px;background:#282832;font-size:11px;font-weight:800}
+.pill.good{background:#143b2a;color:#75e0a0}
+.pill.warn{background:#46371a;color:#ffd477}
+.pill.bad{background:#431e25;color:#ff9aa5}
+.pill.accent{background:#3a2414;color:#ffb36b;border:1px solid #6b3d1e}
+.actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.actions button{width:auto;margin:0;padding:8px 11px;font-size:12px}
+.approve{background:#d9ffe9;color:#0a2e1a;border-color:#98e8bd}
+.reject{background:#ffdce0;color:#4a0d17;border-color:#f3a8b2}
+.detail{line-height:1.7;color:#d5d5dd}
+.empty{text-align:center;padding:24px;color:#aaa}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0 14px}
+.toolbar input,.toolbar select{margin-top:0;flex:1;min-width:180px}
+.chipBar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chipBtn{width:auto;margin:0;padding:6px 11px;border-radius:999px;background:#22222b;color:#ccc;border:1px solid #353543;font-size:12px}
+.chipBtn.active{background:#ff781d;color:#1d0e04;border-color:#ff781d}
 
-.modal{position:fixed;inset:0;z-index:9999;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}.modal.hidden{display:none}.modalCard{width:min(640px,100%);max-height:90vh;overflow:auto;background:#17171d;border:1px solid #393944;border-radius:18px;padding:18px;box-shadow:0 20px 70px #000b}.modalHead{display:flex;align-items:center;justify-content:space-between;gap:12px}.modalHead h2{margin:0;font-size:20px}.modalHead button{width:auto;margin:0}.modalActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.modalActions button{width:auto;min-width:120px}.docRow{padding:12px 0;border-bottom:1px solid #30303a;overflow-wrap:anywhere}.modal select,.modal textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #393944;background:#101015;color:#fff;margin-top:8px}.modal label{display:block;margin-top:12px;color:#ddd}.modal .err{overflow-wrap:anywhere}
+/* Merchandising Studio styles */
+.merchLayoutBar{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:14px;background:#101016;border:1px solid #2b2b36;margin:12px 0 16px}
+.merchPreviewRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;border-radius:10px;background:#171720;border:1px solid #2a2a36}
+.merchPreviewRow.off{opacity:.5;border-style:dashed}
+.merchZoneCard{background:#121218;border:1px solid #2e2e3a;border-radius:16px;padding:16px;transition:border-color .15s}
+.merchZoneCard.dirty{border-color:#ff8f3f}
+.merchZoneCard.hiddenZone{opacity:.75}
+.pinList{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.pinItem{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:12px;background:#1a1a22;border:1px solid #2f2f3b}
+.pinLeft{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.pinThumb{width:44px;height:44px;border-radius:9px;object-fit:cover;background:#24242e;flex:0 0 44px;border:1px solid #32323f}
+.pinMeta{min-width:0;flex:1}
+.pinTitle{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinSub{font-size:11px;color:#a8a8b3;margin-top:2px}
+.pickerBox{margin-top:12px;padding:12px;border-radius:12px;background:#0e0e14;border:1px solid #282834}
+.pickerResults{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;max-height:240px;overflow:auto;margin-top:8px}
+.pickerCard{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border-radius:10px;background:#16161e;border:1px solid #2b2b36}
+.pickerCard img{width:36px;height:36px;border-radius:8px;object-fit:cover;background:#24242e;flex:0 0 36px}
+.prodGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.prodCard{display:flex;flex-direction:column;gap:10px;background:#121218;border:1px solid #2d2d38;border-radius:16px;padding:14px}
+.prodHead{display:flex;gap:12px;align-items:center}
+.prodHead img{width:62px;height:62px;border-radius:12px;object-fit:cover;background:#23232d;flex:0 0 62px}
 
-/* Premium, high-visibility Shiprocket connection card */
-.shiprocket-panel{display:block!important;position:relative;overflow:hidden;margin:0 0 18px;padding:22px 24px;border:1px solid #75451f;border-radius:20px;background:radial-gradient(ellipse at 88% 0%,#5a321d 0%,transparent 42%),linear-gradient(135deg,#21170f 0%,#17171d 58%,#121820 100%);box-shadow:0 14px 36px #0007}
+.modal{position:fixed;inset:0;z-index:9999;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.modal.hidden{display:none}
+.modalCard{width:min(640px,100%);max-height:90vh;overflow:auto;background:#17171d;border:1px solid #393944;border-radius:18px;padding:18px;box-shadow:0 20px 70px #000b}
+.modalHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.modalHead h2{margin:0;font-size:20px}
+.modalHead button{width:auto;margin:0}
+.modalActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.modalActions button{width:auto;min-width:120px}
+.docRow{padding:12px 0;border-bottom:1px solid #30303a;overflow-wrap:anywhere}
+.modal select,.modal textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #393944;background:#101015;color:#fff;margin-top:8px}
+.modal label{display:block;margin-top:12px;color:#ddd}
+.modal .err{overflow-wrap:anywhere}
+
+/* Shiprocket connection card */
+.shiprocket-panel{display:block!important;position:relative;overflow:hidden;margin:0 0 18px;padding:20px 22px;border:1px solid #75451f;border-radius:20px;background:radial-gradient(ellipse at 88% 0%,#5a321d 0%,transparent 42%),linear-gradient(135deg,#21170f 0%,#17171d 58%,#121820 100%);box-shadow:0 14px 36px #0007}
 .shiprocket-head,.shiprocket-brand,.shiprocket-bottom{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.shiprocket-brand{justify-content:flex-start}.shiprocket-mark{display:grid;place-items:center;flex:0 0 54px;width:54px;height:54px;border-radius:16px;background:linear-gradient(145deg,#ffb15a,#f36b17);color:#21130a;font-size:27px;font-weight:900;box-shadow:0 5px 20px #ff811955}
-.shiprocket-eyebrow{font-size:10px;letter-spacing:.17em;font-weight:800;color:#ffb16b}.shiprocket-brand h2{margin:3px 0 4px;font-size:21px;letter-spacing:-.02em;color:#fff}.shiprocket-brand p{margin:0;color:#c5b9b0;font-size:13px}
-.shiprocket-live-tag{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #80532f;border-radius:999px;color:#ffd0a3;font-size:10px;font-weight:800;letter-spacing:.08em;white-space:nowrap}.shiprocket-live-tag i{width:7px;height:7px;border-radius:50%;background:#ff9b48;box-shadow:0 0 10px #ff9b48}
-.shiprocket-bottom{margin-top:20px;padding-top:15px;border-top:1px solid #ffffff18}.shiprocket-note{font-size:12px;color:#b9b0aa}.shiprocket-button{display:inline-flex;align-items:center;justify-content:center;gap:12px;width:auto;min-width:225px;margin:0;padding:13px 18px;border:0;border-radius:12px;background:linear-gradient(110deg,#ffb35d,#ff781d);color:#241307;font-weight:850;box-shadow:0 7px 20px #ff811933}.shiprocket-button:disabled{opacity:.6}.shiprocket-button span{font-size:18px}.shiprocket-status{margin-top:13px;padding:10px 12px;border:1px solid #ffffff16;border-radius:10px;background:#090d12aa;color:#d5d0cc;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
-@media(max-width:640px){.shiprocket-panel{padding:17px;margin-bottom:14px}.shiprocket-head,.shiprocket-bottom{align-items:stretch;flex-direction:column}.shiprocket-brand{align-items:flex-start}.shiprocket-mark{flex-basis:46px;width:46px;height:46px;border-radius:13px}.shiprocket-brand h2{font-size:18px}.shiprocket-live-tag{align-self:flex-start}.shiprocket-button{width:100%;min-width:0}.shiprocket-note{line-height:1.5}}
+.shiprocket-brand{justify-content:flex-start}
+.shiprocket-mark{display:grid;place-items:center;flex:0 0 50px;width:50px;height:50px;border-radius:14px;background:linear-gradient(145deg,#ffb15a,#f36b17);color:#21130a;font-size:24px;font-weight:900;box-shadow:0 5px 20px #ff811955}
+.shiprocket-eyebrow{font-size:10px;letter-spacing:.17em;font-weight:800;color:#ffb16b}
+.shiprocket-brand h2{margin:3px 0 4px;font-size:20px;letter-spacing:-.02em;color:#fff}
+.shiprocket-brand p{margin:0;color:#c5b9b0;font-size:13px}
+.shiprocket-live-tag{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #80532f;border-radius:999px;color:#ffd0a3;font-size:10px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
+.shiprocket-live-tag i{width:7px;height:7px;border-radius:50%;background:#ff9b48;box-shadow:0 0 10px #ff9b48}
+.shiprocket-bottom{margin-top:16px;padding-top:14px;border-top:1px solid #ffffff18}
+.shiprocket-note{font-size:12px;color:#b9b0aa}
+.shiprocket-button{display:inline-flex;align-items:center;justify-content:center;gap:12px;width:auto;min-width:220px;margin:0;padding:12px 18px;border:0;border-radius:12px;background:linear-gradient(110deg,#ffb35d,#ff781d);color:#241307;font-weight:850;box-shadow:0 7px 20px #ff811933}
+.shiprocket-button:disabled{opacity:.6}
+.shiprocket-button span{font-size:18px}
+.shiprocket-status{margin-top:12px;padding:10px 12px;border:1px solid #ffffff16;border-radius:10px;background:#090d12aa;color:#d5d0cc;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
 
-/* Simple Home merchandising manager */
-.merch-intro{padding:13px 15px;border:1px solid #3a3544;border-radius:13px;background:#201b29;margin:12px 0;line-height:1.5}.merch-zone{background:#121218;border:1px solid #343440;border-radius:18px;padding:18px}.merch-zone-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.merch-zone-head h3{margin:0}.merch-zone-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.merch-add-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}.merch-add-row button{width:auto;white-space:nowrap;margin:10px 0 0}.merch-product-row{display:grid;grid-template-columns:38px minmax(0,1fr) 104px;align-items:center;gap:10px;padding:10px;border:1px solid #343440;border-radius:12px;background:#1a1a22;margin-top:8px}.merch-product-actions{display:flex;gap:5px}.merch-product-actions button{width:30px;height:32px;padding:0;margin:0;background:#292934;color:#fff}.merch-product-actions .remove{color:#ffb8bd}.merch-product-count{font-size:12px;color:#bcbcc8;margin-top:6px}
-
-/* Product-level merchandising priority controls */
-.merch-pin-order{display:grid;gap:8px;margin-top:12px}
-.merch-pin-row{display:grid;grid-template-columns:42px minmax(0,1fr) 130px;align-items:center;gap:10px;padding:10px 12px;border:1px solid #343440;border-radius:12px;background:linear-gradient(110deg,#1b1b24,#14141a)}
-.merch-pin-position{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#ffeadb;color:#a84312;font-weight:900}
-.merch-pin-name{min-width:0;font-size:13px;font-weight:750;overflow-wrap:anywhere}
-.merch-pin-meta{font-size:11px;color:#aaa;margin-top:3px}
-.merch-pin-controls{display:flex;gap:5px;align-items:center}
-.merch-pin-controls button{width:34px;height:34px;margin:0;padding:0;border-radius:9px;background:#292934;color:#fff;border:1px solid #484855;font-size:16px}
-.merch-pin-controls button:disabled{opacity:.3;cursor:not-allowed}
-.merch-pin-position-input{width:48px;margin:0;padding:7px 4px;text-align:center}
-@media(max-width:560px){.merch-pin-row{grid-template-columns:36px minmax(0,1fr) 122px;padding:9px}.merch-pin-controls button{width:32px;height:32px}}
-
+@media(max-width:680px){
+ .wrap{padding:14px}
+ .card{padding:14px}
+ .shiprocket-panel{padding:16px;margin-bottom:14px}
+ .shiprocket-head,.shiprocket-bottom{align-items:stretch;flex-direction:column}
+ .shiprocket-brand{align-items:flex-start}
+ .shiprocket-live-tag{align-self:flex-start}
+ .shiprocket-button{width:100%;min-width:0}
+ .pinItem{flex-direction:column;align-items:stretch}
+}
 </style></head>
 <body><main class="wrap">
-<section id="login" class="card login"><div class="brand">AARVO</div><h2>Private Admin</h2><p class="muted">This panel is separate from the customer Android app.</p><input id="email" type="email" placeholder="Admin email"><input id="password" type="password" placeholder="Admin password"><button id="loginBtn">Sign in as Admin</button><div id="loginMsg"></div></section>
-<section id="app" class="hidden"><div class="top"><div><div class="brand">AARVO ADMIN</div><div class="muted">Marketplace control center</div></div><button class="logout" id="logout">Sign out</button></div>
-<div class="nav"><button class="active" onclick="showPanel('overview',this)">Overview</button><button onclick="showPanel('sellers',this)">Seller Approvals</button><button onclick="showPanel('orders',this)">Orders & Delivery</button><button onclick="showPanel('deals',this)">Top Deals</button><button onclick="showPanel('merchandising',this)">Home Merchandising</button><a class="heroLink" href="hero.html">Hero Banner</a></div>
-<div id="overview" class="panel active"><div class="grid"><div class="card"><div class="muted">Admin access</div><div class="stat">ACTIVE</div></div><div class="card"><div class="muted">Seller management</div><div class="stat">READY</div></div><div class="card"><div class="muted">Orders</div><div class="stat">READY</div></div><div class="card"><div class="muted">Catalog</div><div class="stat">READY</div></div></div><div class="card" style="margin-top:18px"><h2>Marketplace controls</h2><p class="muted">Seller approval, products, orders, refunds, banners, commissions and reports are controlled from this private panel.</p><div class="ok">Authenticated as ADMIN.</div></div></div>
-<div id="orders" class="panel">
- <section class="shiprocket-panel" id="shiprocketConnectionCard" aria-label="Shiprocket connection">
-  <div class="shiprocket-head">
-   <div class="shiprocket-brand"><span class="shiprocket-mark">S</span><div><div class="shiprocket-eyebrow">DELIVERY PARTNER</div><h2>Shiprocket Connection</h2><p>Connect and verify AARVO’s delivery service securely.</p></div></div>
-   <span class="shiprocket-live-tag"><i></i> SERVER CHECK</span>
-  </div>
-  <div class="shiprocket-bottom">
-   <div class="shiprocket-note">Read-only test · No shipment, AWB or pickup will be created.</div>
-   <button id="shiprocketConnectBtn" class="shiprocket-button" onclick="validateShiprocket()">Connect / Test Shiprocket <span aria-hidden="true">→</span></button>
-  </div>
-  <div id="shiprocketStatus" class="shiprocket-status" role="status" aria-live="polite">Not checked yet. Tap the button to test your Shiprocket connection.</div>
- </section>
- <div class="card">
-  <div class="top" style="margin-bottom:8px"><div><h2 style="margin:0">Orders & Delivery</h2><div class="muted">Review order status, payment state and shipping. Shipment creation requires the delivery provider to be configured on the server.</div></div><button style="width:auto;margin:0" onclick="loadOrders()">Refresh</button></div>
-  <div id="orderMsg" class="muted" style="margin:12px 0">Open this section to load orders.</div>
-  <div style="overflow:auto"><table class="table"><thead><tr><th>Order</th><th>Buyer / Delivery</th><th>Amount</th><th>Payment</th><th>Status</th><th>Actions</th></tr></thead><tbody id="orderRows"></tbody></table></div>
-  <div class="card" style="margin-top:16px"><h3>Manual Seller Settlement</h3><p class="muted">Admin-only cash/bank settlement record. Use only after the seller has actually received the money. Requires the server feature flag.</p><div class="grid"><div><label>Seller user ID</label><input id="manualSellerId" placeholder="Seller ID"></div><div><label>Amount (₹)</label><input id="manualPayoutAmount" type="number" min="0.01" step="0.01" placeholder="Amount"></div><div><label>Payment reference</label><input id="manualPayoutReference" maxlength="120" placeholder="Bank UTR / cash receipt ref"></div><div><label>Memo</label><input id="manualPayoutMemo" maxlength="500" placeholder="Settlement note"></div></div><button style="max-width:260px" onclick="recordManualPayout()">Record manual payout</button><div id="manualPayoutMsg" class="muted" style="margin-top:8px"></div></div>
- </div>
-</div><div id="deals" class="panel"><div class="card"><h2>Top Deals & Offers</h2><p class="muted">Publish your own deals for published products, or review seller-submitted deals. Approved discounts apply at checkout while active.</p><div class="grid"><div><label>Product ID</label><input id="dealProductId" type="number" min="1" placeholder="Product ID"></div><div><label>Discount (%)</label><input id="dealDiscount" type="number" min="1" max="80" value="10"></div><div><label>Ends at</label><input id="dealEndsAt" type="datetime-local"></div><div><label>Admin note</label><input id="dealAdminNote" maxlength="500" placeholder="Optional note"></div></div><button style="max-width:240px" onclick="createAdminDeal()">Publish Admin Deal</button><div id="dealCreateMsg" class="muted" style="margin-top:8px"></div></div><div class="card" style="margin-top:16px"><div class="top"><h2 style="margin:0">Seller Requests & Live Deals</h2><button style="width:auto" onclick="loadDeals()">Refresh</button></div><div id="dealMsg" class="muted">Loading…</div><div style="overflow:auto"><table class="table"><thead><tr><th>Product</th><th>Seller</th><th>Price</th><th>Discount</th><th>Ends</th><th>Status</th><th>Action</th></tr></thead><tbody id="dealRows"></tbody></table></div></div></div><div id="merchandising" class="panel"><div class="card"><div class="top" style="margin-bottom:8px"><div><h2 style="margin:0">Home Merchandising Zones</h2><div class="muted">Manage which products appear on AARVO Home sections (Still looking for these?, Brands in Spotlight, Top Value Deals, Suggested For You, More products).</div></div><button style="width:auto;margin:0" onclick="loadMerchandising()">Refresh</button></div><div id="merchMsg" class="muted" style="margin:10px 0">Open this section to load merchandising slots.</div><div id="merchList" class="grid" style="grid-template-columns:1fr;gap:14px"></div></div></div><div id="sellers" class="panel"><div class="card"><div class="top" style="margin-bottom:8px"><div><h2 style="margin:0">Seller Onboarding Review</h2><div class="muted">Review submitted business, KYC, payout and pickup details.</div></div><button style="width:auto;margin:0" onclick="loadSellers()">Refresh</button></div><div id="sellerMsg" class="muted" style="margin:12px 0">Loading…</div><div style="overflow:auto"><table class="table"><thead><tr><th>Seller</th><th>Business / KYC</th><th>Payout</th><th>Pickup</th><th>Status</th><th>Action</th></tr></thead><tbody id="sellerRows"></tbody></table></div></div></div>
+<section id="login" class="card login">
+ <div class="brand">AARVO</div>
+ <h2>Private Admin</h2>
+ <p class="muted">This panel is separate from the customer Android app.</p>
+ <input id="email" type="email" placeholder="Admin email">
+ <input id="password" type="password" placeholder="Admin password">
+ <button id="loginBtn">Sign in as Admin</button>
+ <div id="loginMsg"></div>
 </section>
+
+<section id="app" class="hidden">
+ <div class="top">
+  <div><div class="brand">AARVO ADMIN</div><div class="muted">Marketplace control center</div></div>
+  <button class="logout" id="logout">Sign out</button>
+ </div>
+
+ <div class="nav">
+  <button class="active" onclick="showPanel('overview',this)">Overview</button>
+  <button onclick="showPanel('merchandising',this)">Home Merchandising</button>
+  <button onclick="showPanel('products',this)">Catalog & Pinning</button>
+  <button onclick="showPanel('sellers',this)">Seller Approvals</button>
+  <button onclick="showPanel('orders',this)">Orders & Delivery</button>
+  <button onclick="showPanel('deals',this)">Top Deals</button>
+  <button onclick="showPanel('disputes',this)">Disputes & Returns</button>
+  <button onclick="showPanel('riders',this)">Riders</button>
+  <a class="heroLink" href="hero.html">Hero Banner ↗</a>
+ </div>
+
+ <!-- OVERVIEW -->
+ <div id="overview" class="panel active">
+  <div class="top" style="margin-bottom:10px">
+   <div><h2 style="margin:0">Live Marketplace Snapshot</h2><div class="muted" id="overviewMsg">Loading live marketplace stats…</div></div>
+   <button class="sec sm" onclick="loadOverview()">Refresh Stats</button>
+  </div>
+  <div class="grid">
+   <div class="card statCard" onclick="jumpTab('merchandising')">
+    <div class="muted">Home Merchandising</div>
+    <div class="stat" id="statMerch">—</div>
+    <div class="muted" id="statMerchSub">Tap to reorder sections & product cards</div>
+   </div>
+   <div class="card statCard" onclick="jumpTab('products')">
+    <div class="muted">Published Products</div>
+    <div class="stat" id="statProducts">—</div>
+    <div class="muted" id="statProductsSub">Tap to search & pin to Home</div>
+   </div>
+   <div class="card statCard" onclick="jumpTab('sellers')">
+    <div class="muted">Seller Applications</div>
+    <div class="stat" id="statSellers">—</div>
+    <div class="muted" id="statSellersSub">Pending KYC & onboarding</div>
+   </div>
+   <div class="card statCard" onclick="jumpTab('orders')">
+    <div class="muted">Orders & GMV</div>
+    <div class="stat" id="statOrders">—</div>
+    <div class="muted" id="statOrdersSub">Tap to manage shipments & refunds</div>
+   </div>
+   <div class="card statCard" onclick="jumpTab('deals')">
+    <div class="muted">Top Deals</div>
+    <div class="stat" id="statDeals">—</div>
+    <div class="muted" id="statDealsSub">Live & pending seller offers</div>
+   </div>
+   <div class="card statCard" onclick="jumpTab('disputes')">
+    <div class="muted">Disputes & Returns</div>
+    <div class="stat" id="statDisputes">—</div>
+    <div class="muted" id="statDisputesSub">Buyer return & dispute tickets</div>
+   </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+   <h3 style="margin:0 0 6px">Quick Actions</h3>
+   <div class="actions">
+    <button class="accent" onclick="jumpTab('merchandising')">Reorder Home Cards & Products</button>
+    <button class="sec" onclick="jumpTab('products')">Browse Catalog</button>
+    <button class="sec" onclick="jumpTab('orders')">Manage Orders</button>
+    <a class="heroLink" href="hero.html">Edit Hero Slides ↗</a>
+   </div>
+   <div class="ok">Authenticated as ADMIN.</div>
+  </div>
+ </div>
+
+ <!-- HOME MERCHANDISING STUDIO -->
+ <div id="merchandising" class="panel">
+  <div class="card">
+   <div class="top" style="margin-bottom:8px">
+    <div>
+     <h2 style="margin:0">Home Merchandising Studio</h2>
+     <div class="muted">Move entire Home cards/sections <b>Up (↑)</b> or <b>Down (↓)</b>, toggle visibility, and reorder pinned products inside every card.</div>
+    </div>
+    <div class="actions">
+     <button class="sec sm" onclick="loadMerchandising()">Refresh</button>
+     <button id="saveAllMerchBtn" class="accent sm" onclick="saveAllMerchSections()">Save All Order & Changes</button>
+    </div>
+   </div>
+   <div id="merchMsg" class="muted" style="margin:8px 0">Open this section to load merchandising zones.</div>
+   <div id="merchFilterBar" class="actions" style="margin:8px 0 10px;gap:8px;flex-wrap:wrap">
+    <button type="button" class="sm accent" data-mfilter="all" onclick="setMerchViewFilter('all')">All Zones</button>
+    <button type="button" class="sm sec" data-mfilter="main" onclick="setMerchViewFilter('main')">Main Home</button>
+    <button type="button" class="sm sec" data-mfilter="category" onclick="setMerchViewFilter('category')">Category Stores</button>
+   </div>
+
+   <div id="merchPreviewBox" class="merchLayoutBar hidden">
+    <div class="top" style="margin-bottom:4px">
+     <b style="font-size:13px">📱 Home Screen Stack Preview (Top → Bottom)</b>
+     <span class="muted" style="font-size:12px">Use ↑ / ↓ on cards below to move up/down</span>
+    </div>
+    <div id="merchPreviewRows"></div>
+   </div>
+
+   <div id="merchList" class="grid" style="grid-template-columns:1fr;gap:14px"></div>
+  </div>
+ </div>
+
+ <!-- CATALOG & PINNING -->
+ <div id="products" class="panel">
+  <div class="card">
+   <div class="top" style="margin-bottom:8px">
+    <div>
+     <h2 style="margin:0">Published Catalog & Quick Pin</h2>
+     <div class="muted">Search live products, check stock/pricing, pin directly into any Home Merchandising card, or create a deal.</div>
+    </div>
+    <button class="sec sm" onclick="loadCatalog()">Refresh</button>
+   </div>
+   <div class="toolbar">
+    <input id="catSearch" placeholder="Search product name, #ID, seller, or category…" oninput="renderCatalog()">
+    <select id="catFilter" onchange="renderCatalog()"><option value="">All Categories</option></select>
+    <select id="catSort" onchange="renderCatalog()">
+     <option value="newest">Sort: Latest / Default</option>
+     <option value="price_asc">Price: Low to High</option>
+     <option value="price_desc">Price: High to Low</option>
+     <option value="stock_asc">Stock: Low to High</option>
+    </select>
+   </div>
+   <div id="catMsg" class="muted" style="margin-bottom:12px">Open this section to load catalog.</div>
+   <div id="catGrid" class="prodGrid"></div>
+  </div>
+ </div>
+
+ <!-- SELLERS -->
+ <div id="sellers" class="panel">
+  <div class="card">
+   <div class="top" style="margin-bottom:8px">
+    <div><h2 style="margin:0">Seller Onboarding Review</h2><div class="muted">Review submitted business, KYC, payout and pickup details.</div></div>
+    <button class="sec sm" onclick="loadSellers()">Refresh</button>
+   </div>
+   <div class="toolbar">
+    <input id="sellerSearch" placeholder="Search seller name, email, city, PAN…" oninput="renderSellers()">
+    <select id="sellerStatusFilter" onchange="renderSellers()">
+     <option value="">All Statuses</option>
+     <option value="SUBMITTED">Submitted / Pending</option>
+     <option value="APPROVED">Approved</option>
+     <option value="REJECTED">Rejected</option>
+    </select>
+   </div>
+   <div id="sellerMsg" class="muted" style="margin:10px 0">Loading…</div>
+   <div style="overflow:auto"><table class="table"><thead><tr><th>Seller</th><th>Business / KYC</th><th>Payout</th><th>Pickup</th><th>Status</th><th>Action</th></tr></thead><tbody id="sellerRows"></tbody></table></div>
+  </div>
+ </div>
+
+ <!-- ORDERS & DELIVERY -->
+ <div id="orders" class="panel">
+  <section class="shiprocket-panel" id="shiprocketConnectionCard" aria-label="Shiprocket connection">
+   <div class="shiprocket-head">
+    <div class="shiprocket-brand"><span class="shiprocket-mark">S</span><div><div class="shiprocket-eyebrow">DELIVERY PARTNER</div><h2>Shiprocket Connection</h2><p>Connect and verify AARVO’s delivery service securely.</p></div></div>
+    <span class="shiprocket-live-tag"><i></i> SERVER CHECK</span>
+   </div>
+   <div class="shiprocket-bottom">
+    <div class="shiprocket-note">Read-only test · No shipment, AWB or pickup booking will be created.</div>
+    <button id="shiprocketConnectBtn" class="shiprocket-button" onclick="validateShiprocket()">Connect / Test Shiprocket <span aria-hidden="true">→</span></button>
+   </div>
+   <div id="shiprocketStatus" class="shiprocket-status" role="status" aria-live="polite">Not checked yet. Tap the button to test your Shiprocket connection.</div>
+  </section>
+
+  <div class="card">
+   <div class="top" style="margin-bottom:8px">
+    <div><h2 style="margin:0">Orders & Delivery</h2><div class="muted">Filter orders, trigger Shiprocket shipments, assign riders, record COD cash, or issue refunds.</div></div>
+    <button class="sec sm" onclick="loadOrders()">Refresh</button>
+   </div>
+   <div class="toolbar">
+    <input id="orderSearch" placeholder="Search order ID, buyer name, phone, city, PIN…" oninput="renderOrders()">
+    <select id="orderStatusFilter" onchange="renderOrders()">
+     <option value="">All Order Statuses</option>
+     <option value="PAID">Paid</option>
+     <option value="CONFIRMED">Confirmed (COD)</option>
+     <option value="PACKED">Packed</option>
+     <option value="SHIPPED">Shipped</option>
+     <option value="OUT_FOR_DELIVERY">Out for Delivery</option>
+     <option value="DELIVERED">Delivered</option>
+     <option value="CANCELLED">Cancelled</option>
+     <option value="REFUNDED">Refunded</option>
+    </select>
+   </div>
+   <div id="orderMsg" class="muted" style="margin:10px 0">Open this section to load orders.</div>
+   <div style="overflow:auto"><table class="table"><thead><tr><th>Order</th><th>Buyer / Delivery</th><th>Amount</th><th>Payment</th><th>Status</th><th>Actions</th></tr></thead><tbody id="orderRows"></tbody></table></div>
+
+   <div class="card" style="margin-top:16px">
+    <h3>Manual Seller Settlement</h3>
+    <p class="muted">Admin-only cash/bank settlement record. Use only after the seller has actually received the money. Requires the server feature flag.</p>
+    <div class="grid">
+     <div><label>Seller user ID</label><input id="manualSellerId" placeholder="Seller ID"></div>
+     <div><label>Amount (₹)</label><input id="manualPayoutAmount" type="number" min="0.01" step="0.01" placeholder="Amount"></div>
+     <div><label>Payment reference</label><input id="manualPayoutReference" maxlength="120" placeholder="Bank UTR / cash receipt ref"></div>
+     <div><label>Memo</label><input id="manualPayoutMemo" maxlength="500" placeholder="Settlement note"></div>
+    </div>
+    <button style="max-width:260px" onclick="recordManualPayout()">Record manual payout</button>
+    <div id="manualPayoutMsg" class="muted" style="margin-top:8px"></div>
+   </div>
+  </div>
+ </div>
+
+ <!-- TOP DEALS -->
+ <div id="deals" class="panel">
+  <div class="card">
+   <h2>Top Deals & Offers</h2>
+   <p class="muted">Publish your own deals for published products, or review seller-submitted deals. Approved discounts apply at checkout while active.</p>
+   <div class="grid">
+    <div><label>Product ID</label><input id="dealProductId" type="number" min="1" placeholder="Product ID"></div>
+    <div><label>Discount (%)</label><input id="dealDiscount" type="number" min="1" max="80" value="10"></div>
+    <div><label>Ends at</label><input id="dealEndsAt" type="datetime-local"></div>
+    <div><label>Admin note</label><input id="dealAdminNote" maxlength="500" placeholder="Optional note"></div>
+   </div>
+   <button style="max-width:240px" onclick="createAdminDeal()">Publish Admin Deal</button>
+   <div id="dealCreateMsg" class="muted" style="margin-top:8px"></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+   <div class="top"><h2 style="margin:0">Seller Requests & Live Deals</h2><button class="sec sm" onclick="loadDeals()">Refresh</button></div>
+   <div id="dealMsg" class="muted">Loading…</div>
+   <div style="overflow:auto"><table class="table"><thead><tr><th>Product</th><th>Seller</th><th>Price</th><th>Discount</th><th>Ends</th><th>Status</th><th>Action</th></tr></thead><tbody id="dealRows"></tbody></table></div>
+  </div>
+ </div>
+
+ <!-- DISPUTES & RETURNS -->
+ <div id="disputes" class="panel">
+  <div class="card">
+   <div class="top" style="margin-bottom:8px">
+    <div><h2 style="margin:0">Order Disputes & Return Requests</h2><div class="muted">Review buyer-submitted return requests or order issues and update resolution status.</div></div>
+    <button class="sec sm" onclick="loadDisputes()">Refresh</button>
+   </div>
+   <div id="disputeMsg" class="muted" style="margin:10px 0">Open this section to load disputes.</div>
+   <div style="overflow:auto"><table class="table"><thead><tr><th>Order / Date</th><th>Buyer</th><th>Reason & Details</th><th>Status</th><th>Resolution</th><th>Action</th></tr></thead><tbody id="disputeRows"></tbody></table></div>
+  </div>
+ </div>
+
+ <!-- RIDERS -->
+ <div id="riders" class="panel">
+  <div class="card">
+   <h2 style="margin-top:0">Register Delivery Rider</h2>
+   <p class="muted">Create a rider account so orders can be assigned when needed.</p>
+   <div class="grid">
+    <div><label>Rider Full Name</label><input id="riderName" placeholder="Full name"></div>
+    <div><label>10-digit Mobile</label><input id="riderPhone" placeholder="9876543210"></div>
+    <div><label>Password (min 8 chars)</label><input id="riderPassword" type="password" placeholder="Min 8 characters"></div>
+   </div>
+   <button style="max-width:240px" onclick="createRider()">Create Rider Account</button>
+   <div id="riderCreateMsg" class="muted" style="margin-top:8px"></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+   <div class="top" style="margin-bottom:8px">
+    <div><h2 style="margin:0">Registered Riders</h2><div class="muted">Active riders available for delivery assignment.</div></div>
+    <button class="sec sm" onclick="loadRiders()">Refresh</button>
+   </div>
+   <div id="riderMsg" class="muted" style="margin:10px 0">Open this section to load riders.</div>
+   <div style="overflow:auto"><table class="table"><thead><tr><th>Rider</th><th>Phone</th><th>City</th><th>Status</th></tr></thead><tbody id="riderRows"></tbody></table></div>
+  </div>
+ </div>
+</section>
+
 <div id="actionModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="actionModalTitle">
- <div class="modalCard"><div class="modalHead"><h2 id="actionModalTitle">Seller action</h2><button type="button" class="logout" onclick="closeActionModal()">Close</button></div>
- <div id="actionModalBody"></div><div id="actionModalMsg" class="muted" role="status" aria-live="polite"></div></div>
+ <div class="modalCard">
+  <div class="modalHead"><h2 id="actionModalTitle">Action</h2><button type="button" class="logout" onclick="closeActionModal()">Close</button></div>
+  <div id="actionModalBody"></div>
+  <div id="actionModalMsg" class="muted" role="status" aria-live="polite"></div>
+ </div>
 </div>
 </main>
+
 <script>
 const API=(window.AARVO_API_BASE_URL||'https://aarvo-api.onrender.com').replace(/\/$/,'');
 const login=document.getElementById('login'),app=document.getElementById('app'),msg=document.getElementById('loginMsg');
 const token=()=>sessionStorage.getItem('aarvo_admin_token')||'';
-function showApp(){login.classList.add('hidden');app.classList.remove('hidden')}
+const FALLBACK_IMG='data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="%2324242e"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="%23888" font-family="sans-serif" font-size="11">AARVO</text></svg>';
+
+function showApp(){login.classList.add('hidden');app.classList.remove('hidden');loadOverview()}
 function logout(){sessionStorage.removeItem('aarvo_admin_token');location.reload()}
 document.getElementById('logout').onclick=logout;
-function showPanel(id,btn){document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');if(id==='sellers')loadSellers();if(id==='orders')loadOrders();if(id==='deals')loadDeals();if(id==='merchandising')loadMerchandising()}
-async function api(path,options={}){const headers={'Accept':'application/json','Content-Type':'application/json','Authorization':'Bearer '+token(),...(options.headers||{})};const r=await fetch(API+path,{...options,headers});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||d.message||('HTTP '+r.status));return d}
-document.getElementById('loginBtn').onclick=async()=>{msg.className='';msg.textContent='Signing in…';const email=document.getElementById('email').value.trim(),password=document.getElementById('password').value;if(!email||!password){msg.className='err';msg.textContent='Enter email and password.';return}try{const r=await fetch(API+'/v1/auth/admin/login',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({email,password})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Admin login failed');if((d.user?.role||'').toUpperCase()!=='ADMIN')throw new Error('Admin authorization failed');sessionStorage.setItem('aarvo_admin_token',d.token);showApp()}catch(e){msg.className='err';msg.textContent=e.message}};
+
+function jumpTab(id){
+ const btn=Array.from(document.querySelectorAll('.nav button')).find(b=>String(b.getAttribute('onclick')||'').includes("'"+id+"'"));
+ if(btn)showPanel(id,btn);
+}
+
+function showPanel(id,btn){
+ document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+ document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));
+ if(btn)btn.classList.add('active');
+ if(id==='overview')loadOverview();
+ if(id==='merchandising')loadMerchandising();
+ if(id==='products')loadCatalog();
+ if(id==='sellers')loadSellers();
+ if(id==='orders')loadOrders();
+ if(id==='deals')loadDeals();
+ if(id==='disputes')loadDisputes();
+ if(id==='riders')loadRiders();
+}
+
+async function api(path,options={}){
+ const headers={'Accept':'application/json','Content-Type':'application/json','Authorization':'Bearer '+token(),...(options.headers||{})};
+ const r=await fetch(API+path,{...options,headers});
+ let d={};try{d=await r.json()}catch{}
+ if(!r.ok)throw new Error(d.error||d.message||('HTTP '+r.status));
+ return d;
+}
+
+document.getElementById('loginBtn').onclick=async()=>{
+ msg.className='';msg.textContent='Signing in…';
+ const email=document.getElementById('email').value.trim(),password=document.getElementById('password').value;
+ if(!email||!password){msg.className='err';msg.textContent='Enter email and password.';return}
+ try{
+  const r=await fetch(API+'/v1/auth/admin/login',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({email,password})});
+  const d=await r.json();
+  if(!r.ok)throw new Error(d.error||'Admin login failed');
+  if((d.user?.role||'').toUpperCase()!=='ADMIN')throw new Error('Admin authorization failed');
+  sessionStorage.setItem('aarvo_admin_token',d.token);
+  showApp();
+ }catch(e){msg.className='err';msg.textContent=e.message}
+};
+
 function pickList(d){return Array.isArray(d)?d:(d.sellers||d.onboardings||d.items||d.data||[])}
 function esc(x){return String(x??'').replace(/[&<>\"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[m]))}
 function inlineArg(x){return '&quot;'+String(x??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'&quot;'}
-function statusPill(s){const x=String(s||'PENDING').toUpperCase();const c=x==='APPROVED'?'good':x==='REJECTED'?'bad':x==='SUBMITTED'?'warn':'';return '<span class="pill '+c+'">'+esc(x)+'</span>'}
-async function loadSellers(){const m=document.getElementById('sellerMsg'),rows=document.getElementById('sellerRows');m.textContent='Loading seller applications…';rows.innerHTML='';try{const d=await api('/v1/admin/sellers/onboarding');const list=pickList(d);if(!list.length){rows.innerHTML='<tr><td colspan="6" class="empty">No seller onboarding records found.</td></tr>';m.textContent='No applications pending.';return}m.textContent=list.length+' seller record(s)';rows.innerHTML=list.map((s,i)=>{const id=s.seller_id||s.sellerId||s.user_id||s.userId||s.id;const name=s.business_name||s.businessName||s.store_name||s.storeName||'Seller';const kyc=[s.pan&&('PAN: '+s.pan),s.gstin&&('GST: '+s.gstin),'KYC review: '+(s.kyc_review_status||'PENDING'),s.kyc_review_notes&&('Review note: '+s.kyc_review_notes),s.account_holder_name&&('Account holder: '+s.account_holder_name),s.ifsc&&('IFSC: '+s.ifsc),s.pickup_address&&('Address: '+s.pickup_address)].filter(Boolean).map(esc).join('<br>')||'KYC not provided';const payout=s.payout_account_ready?'Ready':(s.bank_account_last4?'•••• '+s.bank_account_last4:'Not ready');const pickup=[s.pickup_city,s.pickup_state,s.pickup_postal_code].filter(Boolean).join(', ')||'Not set';return '<tr><td><b>'+esc(name)+'</b><br><span class="muted">'+esc(s.business_email||s.email||'')+'</span></td><td>'+kyc+'</td><td>'+esc(payout)+'</td><td>'+esc(pickup)+'</td><td>'+statusPill(s.onboarding_status||s.status)+'</td><td><div class="actions"><button onclick="viewKycDocuments('+inlineArg(id)+')">Documents</button><button onclick="reviewKyc('+inlineArg(id)+')">Review KYC</button><button class="approve" onclick="reviewSeller('+inlineArg(id)+',\'APPROVE\')">Approve</button><button class="reject" onclick="reviewSeller('+inlineArg(id)+',\'REJECT\')">Reject</button></div></td></tr>'}).join('')}catch(e){m.className='err';m.textContent='Could not load seller applications: '+e.message}}
+function statusPill(s){const x=String(s||'PENDING').toUpperCase();const c=(x==='APPROVED'||x==='RESOLVED'||x==='DELIVERED'||x==='CAPTURED'||x==='ACTIVE')?'good':(x==='REJECTED'||x==='CANCELLED'||x==='FAILED')?'bad':(x==='SUBMITTED'||x==='PENDING'||x==='UNDER_REVIEW'||x==='PACKED')?'warn':'';return '<span class="pill '+c+'">'+esc(x)+'</span>'}
+function moneyPaise(v){return '₹'+(Number(v||0)/100).toLocaleString('en-IN',{maximumFractionDigits:2})}
+
+/* ================= OVERVIEW ================= */
+async function loadOverview(){
+ const m=document.getElementById('overviewMsg');
+ m.textContent='Syncing live counts…';
+ const [merchR,sellersR,ordersR,dealsR,disputesR]=await Promise.allSettled([
+  api('/v1/admin/home/merchandising'),
+  api('/v1/admin/sellers/onboarding'),
+  api('/v1/admin/orders'),
+  api('/v1/admin/deals'),
+  api('/v1/admin/disputes')
+ ]);
+ if(merchR.status==='fulfilled'){
+  const secs=merchR.value.sections||[];
+  const prods=merchR.value.products||[];
+  const visible=secs.filter(s=>s.enabled).length;
+  const pinnedTotal=secs.reduce((a,s)=>a+((s.pinnedProductIds||[]).length),0);
+  document.getElementById('statMerch').textContent=visible+'/'+secs.length+' Zones';
+  document.getElementById('statMerchSub').textContent=pinnedTotal+' pinned product cards on Home';
+  document.getElementById('statProducts').textContent=prods.length;
+  document.getElementById('statProductsSub').textContent='Published in-stock items';
+ }
+ if(sellersR.status==='fulfilled'){
+  const list=pickList(sellersR.value);
+  const pending=list.filter(s=>String(s.onboarding_status||s.status||'').toUpperCase()==='SUBMITTED').length;
+  document.getElementById('statSellers').textContent=list.length;
+  document.getElementById('statSellersSub').textContent=pending+' pending approval';
+ }
+ if(ordersR.status==='fulfilled'){
+  const list=Array.isArray(ordersR.value)?ordersR.value:(ordersR.value.orders||[]);
+  const gmv=list.reduce((a,o)=>a+Number(o.total_paise||o.totalPaise||0),0);
+  document.getElementById('statOrders').textContent=list.length;
+  document.getElementById('statOrdersSub').textContent='Total '+moneyPaise(gmv);
+ }
+ if(dealsR.status==='fulfilled'){
+  const list=Array.isArray(dealsR.value)?dealsR.value:[];
+  const pending=list.filter(d=>d.status==='PENDING').length;
+  document.getElementById('statDeals').textContent=list.length;
+  document.getElementById('statDealsSub').textContent=pending+' seller request(s) pending';
+ }
+ if(disputesR.status==='fulfilled'){
+  const list=Array.isArray(disputesR.value)?disputesR.value:[];
+  const open=list.filter(d=>!['RESOLVED','REJECTED'].includes(String(d.status||'').toUpperCase())).length;
+  document.getElementById('statDisputes').textContent=list.length;
+  document.getElementById('statDisputesSub').textContent=open+' open ticket(s)';
+ }
+ m.textContent='Live data updated at '+new Date().toLocaleTimeString();
+}
+
+/* ================= HOME MERCHANDISING STUDIO ================= */
+let merchSections=[];
+let cachedMerchProducts=[];
+let dirtyMerchKeys=new Set();
+let merchPickerQuery={};
+let merchViewFilter='all';
+
+const MERCH_THEMES={
+ still_looking:'Periwinkle Frost',
+ deals_accessories:'Horizontal Deals Strip (Hidden until Published)',
+ last_time_sale:'Sale Timer Banner (Hidden until Published)',
+ brands_spotlight:'Sponsored Brand Banner + 3-Col Row (Hidden until Published)',
+ interesting_finds:'2-Card Showcase (Hidden until Published)',
+ sale_ad_grid:'Campaign 3×2 Grid (Hidden until Published)',
+ top_value_deals:'Golden Amber Grid',
+ suggested_for_you:'Mint-Sage Botanical',
+ more_products:'Warm Terracotta Sand (4:5 Grid)',
+ cat_electronics:'Category Store • Tech Console (AARVO Original)',
+ cat_fashion:'Category Store • Atelier Arch (AARVO Original)',
+ cat_mobiles:'Category Store • Tech Console (AARVO Original)',
+ cat_home:'Category Store • Living Tile (AARVO Original)',
+ cat_grocery:'Category Store • Apothecary Pebble (AARVO Original)',
+ cat_beauty:'Category Store • Apothecary Pebble (AARVO Original)',
+ cat_appliances:'Category Store • Living Tile (AARVO Original)',
+ cat_footwear:'Category Store • Kinetic Track (AARVO Original)',
+ cat_toys:'Category Store • Joy Stack (AARVO Original)'
+};
+
+function setMerchViewFilter(mode){
+ merchViewFilter=mode;
+ document.querySelectorAll('#merchFilterBar button[data-mfilter]').forEach(btn=>{
+  const active=btn.getAttribute('data-mfilter')===mode;
+  btn.classList.toggle('accent',active);
+  btn.classList.toggle('sec',!active);
+ });
+ renderMerchandising();
+}
+
+function toLocalDatetimeInput(iso){
+ if(!iso)return '';
+ const d=new Date(iso);
+ if(Number.isNaN(d.getTime()))return '';
+ const pad=n=>String(n).padStart(2,'0');
+ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+}
+
+function getScheduleStatus(sec){
+ if(!sec.enabled)return {label:'HIDDEN',cls:'bad'};
+ const now=Date.now();
+ if(sec.scheduleStartsAt){
+  const st=new Date(sec.scheduleStartsAt).getTime();
+  if(!Number.isNaN(st)&&now<st)return {label:'SCHEDULED',cls:'warn'};
+ }
+ if(sec.scheduleEndsAt){
+  const en=new Date(sec.scheduleEndsAt).getTime();
+  if(!Number.isNaN(en)&&now>en)return {label:'EXPIRED',cls:'bad'};
+ }
+ return {label:'LIVE NOW',cls:'good'};
+}
+
+function findMerchProduct(id){
+ return cachedMerchProducts.find(p=>String(p.id)===String(id))||null;
+}
+
+async function loadMerchandising(){
+ const m=document.getElementById('merchMsg'),list=document.getElementById('merchList');
+ m.className='muted';m.textContent='Loading merchandising sections & published products…';list.innerHTML='';
+ try{
+  const data=await api('/v1/admin/home/merchandising');
+  merchSections=(data.sections||[]).slice().sort((a,b)=>Number(a.sortOrder||0)-Number(b.sortOrder||0));
+  merchSections.forEach((s,idx)=>{
+   s.sortOrder=idx;
+   s.pinnedProductIds=(s.pinnedProductIds||[]).map(String);
+   s.itemOverrides=(s.itemOverrides&&typeof s.itemOverrides==='object')?s.itemOverrides:{};
+  });
+  cachedMerchProducts=data.products||[];
+  dirtyMerchKeys.clear();
+  renderMerchandising();
+ }catch(e){m.className='err';m.textContent='Could not load merchandising zones: '+e.message}
+}
+
+function syncMerchInputsFromDom(){
+ merchSections.forEach(s=>{
+  const t=document.getElementById('merch-title-'+s.id);
+  const sub=document.getElementById('merch-sub-'+s.id);
+  const b=document.getElementById('merch-badge-'+s.id);
+  const max=document.getElementById('merch-max-'+s.id);
+  const adCb=document.getElementById('merch-ad-'+s.id);
+  const st=document.getElementById('merch-start-'+s.id);
+  const en=document.getElementById('merch-end-'+s.id);
+  const bt=document.getElementById('merch-btitle-'+s.id);
+  const bs=document.getElementById('merch-bsub-'+s.id);
+  const bc=document.getElementById('merch-bcta-'+s.id);
+  const bi=document.getElementById('merch-bimg-'+s.id);
+  if(t)s.title=t.value;
+  if(sub)s.subtitle=sub.value;
+  if(b)s.badgeText=b.value;
+  if(max)s.maxItems=Math.min(16,Math.max(2,Number(max.value)||3));
+  if(adCb)s.showAdBadge=Boolean(adCb.checked);
+  if(st)s.scheduleStartsAt=st.value?new Date(st.value).toISOString():null;
+  if(en)s.scheduleEndsAt=en.value?new Date(en.value).toISOString():null;
+  if(bt)s.bannerTitle=bt.value;
+  if(bs)s.bannerSubtitle=bs.value;
+  if(bc)s.bannerCtaText=bc.value;
+  if(bi)s.bannerImageUrl=bi.value;
+  if(!s.itemOverrides||typeof s.itemOverrides!=='object')s.itemOverrides={};
+  (s.pinnedProductIds||[]).forEach(pid=>{
+   const rib=document.getElementById('ov-rib-'+s.id+'-'+pid);
+   const cap=document.getElementById('ov-cap-'+s.id+'-'+pid);
+   const brd=document.getElementById('ov-brd-'+s.id+'-'+pid);
+   const oad=document.getElementById('ov-ad-'+s.id+'-'+pid);
+   if(rib||cap||brd||oad){
+    s.itemOverrides[pid]={
+     ribbonText:rib?rib.value.trim():(s.itemOverrides[pid]?.ribbonText||''),
+     caption:cap?cap.value.trim():(s.itemOverrides[pid]?.caption||''),
+     brandLabel:brd?brd.value.trim():(s.itemOverrides[pid]?.brandLabel||''),
+     isAd:oad?Boolean(oad.checked):Boolean(s.itemOverrides[pid]?.isAd)
+    };
+   }
+  });
+ });
+}
+
+function markMerchDirty(key){
+ dirtyMerchKeys.add(String(key));
+ updateMerchStatusBanner();
+}
+
+function updateMerchStatusBanner(){
+ const m=document.getElementById('merchMsg');
+ const dirtyCount=dirtyMerchKeys.size;
+ const visibleCount=merchSections.filter(s=>s.enabled).length;
+ if(dirtyCount>0){
+  m.className='ok';
+  m.textContent=visibleCount+'/'+merchSections.length+' zones enabled • '+cachedMerchProducts.length+' products available • '+dirtyCount+' unsaved change(s) — tap "Save All Order & Changes"!';
+ }else{
+  m.className='muted';
+  m.textContent=merchSections.length+' merchandising zones • '+cachedMerchProducts.length+' published products available. Manage order, timing schedule, AD tags & custom offer ribbons below.';
+ }
+}
+
+function moveMerchSection(index,delta){
+ syncMerchInputsFromDom();
+ const target=index+delta;
+ if(target<0||target>=merchSections.length)return;
+ const tmp=merchSections[index];
+ merchSections[index]=merchSections[target];
+ merchSections[target]=tmp;
+ merchSections.forEach((s,i)=>{s.sortOrder=i;dirtyMerchKeys.add(s.id)});
+ renderMerchandising();
+}
+
+function toggleMerchEnabled(key){
+ syncMerchInputsFromDom();
+ const sec=merchSections.find(s=>s.id===key);
+ if(!sec)return;
+ sec.enabled=!sec.enabled;
+ dirtyMerchKeys.add(key);
+ renderMerchandising();
+}
+
+function clearMerchSchedule(key){
+ syncMerchInputsFromDom();
+ const sec=merchSections.find(s=>s.id===key);
+ if(!sec)return;
+ sec.scheduleStartsAt=null;
+ sec.scheduleEndsAt=null;
+ dirtyMerchKeys.add(key);
+ renderMerchandising();
+}
+
+function movePinnedProduct(key,idx,delta){
+ syncMerchInputsFromDom();
+ const sec=merchSections.find(s=>s.id===key);
+ if(!sec)return;
+ const arr=sec.pinnedProductIds;
+ const target=idx+delta;
+ if(target<0||target>=arr.length)return;
+ const tmp=arr[idx];arr[idx]=arr[target];arr[target]=tmp;
+ dirtyMerchKeys.add(key);
+ renderMerchandising();
+}
+
+function removePinnedProduct(key,idx){
+ syncMerchInputsFromDom();
+ const sec=merchSections.find(s=>s.id===key);
+ if(!sec)return;
+ sec.pinnedProductIds.splice(idx,1);
+ dirtyMerchKeys.add(key);
+ renderMerchandising();
+}
+
+function addPinnedProduct(key,prodId){
+ syncMerchInputsFromDom();
+ const sec=merchSections.find(s=>s.id===key);
+ if(!sec)return;
+ const idStr=String(prodId).trim();
+ if(!/^\d+$/.test(idStr))return;
+ if(!sec.pinnedProductIds.includes(idStr)){
+  sec.pinnedProductIds.push(idStr);
+  dirtyMerchKeys.add(key);
+ }
+ renderMerchandising();
+}
+
+function syncManualPins(key){
+ syncMerchInputsFromDom();
+ const inp=document.getElementById('merch-pins-'+key);
+ const sec=merchSections.find(s=>s.id===key);
+ if(!inp||!sec)return;
+ sec.pinnedProductIds=Array.from(new Set(inp.value.split(',').map(x=>x.trim()).filter(x=>/^\d+$/.test(x))));
+ dirtyMerchKeys.add(key);
+ renderMerchandising();
+}
+
+function filterPickerProducts(key,q){
+ merchPickerQuery[key]=q;
+ const container=document.getElementById('picker-res-'+key);
+ if(!container)return;
+ container.innerHTML=buildPickerItemsHtml(key,q);
+}
+
+function buildPickerItemsHtml(key,query){
+ const sec=merchSections.find(s=>s.id===key);
+ const pinnedSet=new Set((sec?.pinnedProductIds||[]).map(String));
+ const q=String(query||'').trim().toLowerCase();
+ const matched=cachedMerchProducts.filter(p=>{
+  if(!q)return true;
+  return String(p.id).includes(q)||String(p.name||'').toLowerCase().includes(q)||String(p.category||'').toLowerCase().includes(q)||String(p.seller_name||'').toLowerCase().includes(q);
+ }).slice(0,24);
+ if(!matched.length)return '<div class="muted" style="padding:8px">No matching published products.</div>';
+ return matched.map(p=>{
+  const added=pinnedSet.has(String(p.id));
+  const img=p.image_url||FALLBACK_IMG;
+  return '<div class="pickerCard"><img src="'+esc(img)+'" onerror="this.src=FALLBACK_IMG"><div style="min-width:0;flex:1"><div class="pinTitle">#'+esc(p.id)+' '+esc(p.name)+'</div><div class="pinSub">'+moneyPaise(p.price_paise)+' • '+esc(p.category||'')+'</div></div><button type="button" class="sm '+(added?'sec':'accent')+'" '+(added?'disabled':'')+' onclick="addPinnedProduct('+inlineArg(key)+','+inlineArg(p.id)+')">'+(added?'Pinned':'+ Add')+'</button></div>';
+ }).join('');
+}
+
+function renderMerchandising(){
+ updateMerchStatusBanner();
+ const previewBox=document.getElementById('merchPreviewBox');
+ const previewRows=document.getElementById('merchPreviewRows');
+ const list=document.getElementById('merchList');
+ if(!merchSections.length){
+  previewBox.classList.add('hidden');
+  list.innerHTML='<div class="empty">No merchandising zones found.</div>';
+  return;
+ }
+ const indexedSections=merchSections.map((s,idx)=>({s,idx})).filter(({s})=>{
+  if(merchViewFilter==='main')return !s.id.startsWith('cat_');
+  if(merchViewFilter==='category')return s.id.startsWith('cat_');
+  return true;
+ });
+ if(!indexedSections.length){
+  previewBox.classList.add('hidden');
+  list.innerHTML='<div class="empty">No zones in this filter yet.</div>';
+  return;
+ }
+ previewBox.classList.remove('hidden');
+ previewRows.innerHTML=indexedSections.map(({s,idx})=>{
+  const pins=(s.pinnedProductIds||[]);
+  const status=getScheduleStatus(s);
+  const names=pins.slice(0,3).map(id=>{const p=findMerchProduct(id);return p?('#'+id+' '+p.name):('#'+id)}).join(', ');
+  return '<div class="merchPreviewRow '+(s.enabled?'':'off')+'"><div><b>#'+(idx+1)+' '+esc(s.title||s.id)+'</b> <span class="muted">('+(pins.length)+' pinned'+(names?': '+esc(names)+(pins.length>3?'…':''):' — hidden until published')+')</span></div><div class="actions"><span class="pill '+status.cls+'">'+status.label+'</span><button class="iconBtn" '+(idx===0?'disabled':'')+' onclick="moveMerchSection('+idx+',-1)" title="Move Card Up">↑</button><button class="iconBtn" '+(idx===merchSections.length-1?'disabled':'')+' onclick="moveMerchSection('+idx+',1)" title="Move Card Down">↓</button></div></div>';
+ }).join('');
+
+ list.innerHTML=indexedSections.map(({s,idx})=>{
+  const isDirty=dirtyMerchKeys.has(s.id);
+  const status=getScheduleStatus(s);
+  const pins=s.pinnedProductIds||[];
+  const overrides=s.itemOverrides||{};
+  const showBannerFields=['brands_spotlight','last_time_sale','sale_ad_grid','interesting_finds'].includes(s.id)||s.id.startsWith('cat_');
+  const pinnedCardsHtml=pins.length?pins.map((pid,pIdx)=>{
+   const p=findMerchProduct(pid);
+   const ov=overrides[pid]||{};
+   const img=p?.image_url||FALLBACK_IMG;
+   const title=p?p.name:'Product #'+pid+' (unpublished or out of stock)';
+   const meta=p?(moneyPaise(p.price_paise)+' • Stock '+Number(p.stock_quantity||0)+' • '+esc(p.seller_name||'AARVO')):'ID #'+pid;
+   return '<div class="pinItem" style="flex-direction:column;align-items:stretch;gap:8px">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="pinLeft"><span class="pill accent">#'+(pIdx+1)+'</span><img class="pinThumb" src="'+esc(img)+'" onerror="this.src=FALLBACK_IMG"><div class="pinMeta"><div class="pinTitle">#'+esc(pid)+' · '+esc(title)+'</div><div class="pinSub">'+meta+'</div></div></div><div class="actions"><button type="button" class="iconBtn" '+(pIdx===0?'disabled':'')+' onclick="movePinnedProduct('+inlineArg(s.id)+','+pIdx+',-1)" title="Move Product Up">↑</button><button type="button" class="iconBtn" '+(pIdx===pins.length-1?'disabled':'')+' onclick="movePinnedProduct('+inlineArg(s.id)+','+pIdx+',1)" title="Move Product Down">↓</button><button type="button" class="iconBtn reject" onclick="removePinnedProduct('+inlineArg(s.id)+','+pIdx+')" title="Remove Product">✕</button></div></div>'+
+    '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;background:rgba(255,255,255,.03);padding:8px;border-radius:8px">'+
+     '<input id="ov-rib-'+esc(s.id)+'-'+esc(pid)+'" value="'+esc(ov.ribbonText||'')+'" placeholder="Offer ribbon (e.g. Under ₹129)" oninput="markMerchDirty('+inlineArg(s.id)+')" style="margin:0;padding:6px 8px;font-size:12px">'+
+     '<input id="ov-cap-'+esc(s.id)+'-'+esc(pid)+'" value="'+esc(ov.caption||'')+'" placeholder="Caption (e.g. Earring sets)" oninput="markMerchDirty('+inlineArg(s.id)+')" style="margin:0;padding:6px 8px;font-size:12px">'+
+     '<input id="ov-brd-'+esc(s.id)+'-'+esc(pid)+'" value="'+esc(ov.brandLabel||'')+'" placeholder="Brand tag (e.g. PUMA)" oninput="markMerchDirty('+inlineArg(s.id)+')" style="margin:0;padding:6px 8px;font-size:12px">'+
+     '<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin:0;cursor:pointer"><input type="checkbox" id="ov-ad-'+esc(s.id)+'-'+esc(pid)+'" '+(ov.isAd?'checked':'')+' onchange="markMerchDirty('+inlineArg(s.id)+')" style="width:auto;margin:0"> Sponsored AD tag</label>'+
+    '</div>'+
+   '</div>';
+  }).join(''):'<div class="muted" style="padding:10px;border:1px dashed #32323f;border-radius:10px">No products pinned yet — this section stays <b>hidden</b> in the app until you add real products, toggle Show Card, and click Save Live.</div>';
+
+  const bannerFieldsHtml=showBannerFields?
+   '<div style="margin-top:12px;padding:10px;border:1px solid #32323f;border-radius:10px;background:rgba(255,87,34,.04)">'+
+    '<div style="font-weight:700;font-size:12px;margin-bottom:8px">🎨 Sponsored Banner Controls (Shows ONLY when Banner Image URL is saved)</div>'+
+    '<div class="grid">'+
+     '<div><label>Banner Headline</label><input id="merch-btitle-'+esc(s.id)+'" value="'+esc(s.bannerTitle||'')+'" placeholder="Enter real campaign headline" oninput="markMerchDirty('+inlineArg(s.id)+')"></div>'+
+     '<div><label>Banner Subtitle / Tag</label><input id="merch-bsub-'+esc(s.id)+'" value="'+esc(s.bannerSubtitle||'')+'" placeholder="Optional tag (leave blank for none)" oninput="markMerchDirty('+inlineArg(s.id)+')"></div>'+
+     '<div><label>CTA Button Text</label><input id="merch-bcta-'+esc(s.id)+'" value="'+esc(s.bannerCtaText||'')+'" placeholder="e.g. Shop now" oninput="markMerchDirty('+inlineArg(s.id)+')"></div>'+
+     '<div><label>Banner Image URL</label><input id="merch-bimg-'+esc(s.id)+'" value="'+esc(s.bannerImageUrl||'')+'" placeholder="https://... (required to show wide banner)" oninput="markMerchDirty('+inlineArg(s.id)+')"></div>'+
+    '</div>'+
+   '</div>':'';
+
+  const q=merchPickerQuery[s.id]||'';
+  return '<div class="merchZoneCard '+(isDirty?'dirty ':'')+(s.enabled?'':'hiddenZone')+'">'+
+   '<div class="top" style="margin-bottom:8px">'+
+    '<div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill accent">Position #'+(idx+1)+'</span><h3 style="margin:0">'+esc(s.title||s.id)+'</h3><span class="pill '+status.cls+'">'+status.label+'</span>'+(s.showAdBadge?'<span class="pill">AD ON</span>':'')+(isDirty?'<span class="pill warn">UNSAVED</span>':'')+'</div>'+
+    '<div class="muted" style="margin-top:4px">Zone: <b>'+esc(s.id)+'</b> • Layout: <b>'+esc(MERCH_THEMES[s.id]||'Custom')+'</b></div></div>'+
+    '<div class="actions">'+
+     '<button type="button" class="iconBtn" '+(idx===0?'disabled':'')+' onclick="moveMerchSection('+idx+',-1)" title="Move Card Up">↑ Upar</button>'+
+     '<button type="button" class="iconBtn" '+(idx===merchSections.length-1?'disabled':'')+' onclick="moveMerchSection('+idx+',1)" title="Move Card Down">↓ Niche</button>'+
+     '<button type="button" class="sec sm" onclick="toggleMerchEnabled('+inlineArg(s.id)+')">'+(s.enabled?'Hide Card':'Show Card')+'</button>'+
+    '</div>'+
+   '</div>'+
+   '<div class="grid">'+
+    '<div><label>Title</label><input id="merch-title-'+esc(s.id)+'" value="'+esc(s.title)+'" oninput="markMerchDirty('+inlineArg(s.id)+')"></div>'+
+    '<div><label>Subtitle</label><input id="merch-sub-'+esc(s.id)+'" value="'+esc(s.subtitle||'')+'" oninput="markMerchDirty('+inlineArg(s.id)+')"></div>'+
+    '<div><label>Theme Badge</label><input id="merch-badge-'+esc(s.id)+'" value="'+esc(s.badgeText||'')+'" oninput="markMerchDirty('+inlineArg(s.id)+')"></div>'+
+    '<div><label>Max Cards Shown</label><input id="merch-max-'+esc(s.id)+'" type="number" min="2" max="16" value="'+Number(s.maxItems||3)+'" oninput="markMerchDirty('+inlineArg(s.id)+')"></div>'+
+   '</div>'+
+   '<div style="margin-top:10px;padding:10px;border:1px solid #32323f;border-radius:10px;background:rgba(16,185,129,.04)">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><b style="font-size:12px">⏰ Schedule (Kab Show Karna Hai &amp; Kab Hatana Hai)</b><div style="display:flex;gap:10px;align-items:center"><label style="display:flex;align-items:center;gap:5px;font-size:12px;margin:0;cursor:pointer"><input type="checkbox" id="merch-ad-'+esc(s.id)+'" '+(s.showAdBadge?'checked':'')+' onchange="markMerchDirty('+inlineArg(s.id)+')" style="width:auto;margin:0"> Banner AD Tag (Sponsored Only)</label><button type="button" class="sec sm" onclick="clearMerchSchedule('+inlineArg(s.id)+')">Clear Timer</button></div></div>'+
+    '<div class="grid">'+
+     '<div><label>Show From (Start Date &amp; Time)</label><input type="datetime-local" id="merch-start-'+esc(s.id)+'" value="'+esc(toLocalDatetimeInput(s.scheduleStartsAt))+'" onchange="markMerchDirty('+inlineArg(s.id)+')"></div>'+
+     '<div><label>Show Until (End Time / Countdown Target)</label><input type="datetime-local" id="merch-end-'+esc(s.id)+'" value="'+esc(toLocalDatetimeInput(s.scheduleEndsAt))+'" onchange="markMerchDirty('+inlineArg(s.id)+')"></div>'+
+    '</div>'+
+   '</div>'+
+   bannerFieldsHtml+
+   '<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><label style="margin:0;font-weight:700;font-size:13px">Pinned Products Order &amp; Offer Labels ('+pins.length+' selected — top shows first)</label></div><div class="pinList">'+pinnedCardsHtml+'</div></div>'+
+   '<div class="pickerBox"><div class="toolbar" style="margin:0"><input placeholder="Search products to add to '+esc(s.title||s.id)+' (name, #ID, seller, category)…" value="'+esc(q)+'" oninput="filterPickerProducts('+inlineArg(s.id)+',this.value)"></div><div id="picker-res-'+esc(s.id)+'" class="pickerResults">'+buildPickerItemsHtml(s.id,q)+'</div></div>'+
+   '<div style="margin-top:10px"><label class="muted" style="font-size:11px">Or edit raw Product IDs (comma separated)</label><div style="display:flex;gap:8px"><input id="merch-pins-'+esc(s.id)+'" value="'+esc(pins.join(', '))+'" placeholder="e.g. 12, 18, 25" style="margin-top:4px"><button type="button" class="sec sm" style="margin-top:4px" onclick="syncManualPins('+inlineArg(s.id)+')">Apply IDs</button></div></div>'+
+   '<div class="actions" style="margin-top:12px"><button type="button" class="approve" onclick="saveMerchSection('+inlineArg(s.id)+')">Save '+esc(s.id)+' Live</button></div>'+
+   '<div id="merch-msg-'+esc(s.id)+'" class="muted" style="margin-top:6px"></div>'+
+  '</div>';
+ }).join('');
+}
+
+async function saveMerchSection(key,silent=false){
+ syncMerchInputsFromDom();
+ const sec=merchSections.find(s=>s.id===key);
+ if(!sec)return;
+ const statusEl=document.getElementById('merch-msg-'+key);
+ if(statusEl){statusEl.className='muted';statusEl.textContent='Saving live merchandising section…'}
+ try{
+  const updated=await api('/v1/admin/home/merchandising/'+encodeURIComponent(key),{method:'PUT',body:JSON.stringify({
+   title:String(sec.title||'').trim(),
+   subtitle:String(sec.subtitle||'').trim(),
+   badgeText:String(sec.badgeText||'').trim(),
+   showAdBadge:Boolean(sec.showAdBadge),
+   bannerTitle:String(sec.bannerTitle||'').trim(),
+   bannerSubtitle:String(sec.bannerSubtitle||'').trim(),
+   bannerCtaText:String(sec.bannerCtaText||'').trim(),
+   bannerImageUrl:String(sec.bannerImageUrl||'').trim(),
+   scheduleStartsAt:sec.scheduleStartsAt||null,
+   scheduleEndsAt:sec.scheduleEndsAt||null,
+   enabled:Boolean(sec.enabled),
+   maxItems:Number(sec.maxItems)||3,
+   sortOrder:Number(sec.sortOrder)||0,
+   pinnedProductIds:(sec.pinnedProductIds||[]).map(String),
+   itemOverrides:sec.itemOverrides||{}
+  })});
+  dirtyMerchKeys.delete(key);
+  if(statusEl){statusEl.className='ok';statusEl.textContent='Saved live! AARVO Home feed updated.'}
+  if(!silent){renderMerchandising();const el=document.getElementById('merch-msg-'+key);if(el){el.className='ok';el.textContent='Saved live! AARVO Home feed updated.'}}
+  return updated;
+ }catch(e){
+  if(statusEl){statusEl.className='err';statusEl.textContent='Save failed: '+e.message}
+  throw e;
+ }
+}
+
+async function saveAllMerchSections(){
+ syncMerchInputsFromDom();
+ const btn=document.getElementById('saveAllMerchBtn');
+ const m=document.getElementById('merchMsg');
+ btn.disabled=true;btn.textContent='Saving All…';
+ m.className='muted';m.textContent='Saving all Home merchandising cards, schedules & offer labels live…';
+ try{
+  for(let i=0;i<merchSections.length;i++){
+   merchSections[i].sortOrder=i;
+   await saveMerchSection(merchSections[i].id,true);
+  }
+  dirtyMerchKeys.clear();
+  renderMerchandising();
+  m.className='ok';m.textContent='All '+merchSections.length+' Home cards, schedules & product orders saved live!';
+ }catch(e){
+  m.className='err';m.textContent='Save stopped with error: '+e.message;
+ }finally{
+  btn.disabled=false;btn.textContent='Save All Order & Changes';
+ }
+}
+
+/* ================= CATALOG & QUICK PIN ================= */
+let catalogProducts=[];
+async function loadCatalog(){
+ const m=document.getElementById('catMsg'),grid=document.getElementById('catGrid');
+ m.className='muted';m.textContent='Loading published products…';grid.innerHTML='';
+ try{
+  const [prods,merch]=await Promise.all([
+   api('/v1/products'),
+   merchSections.length?Promise.resolve({sections:merchSections}):api('/v1/admin/home/merchandising')
+  ]);
+  catalogProducts=Array.isArray(prods)?prods:(prods.products||[]);
+  if(!merchSections.length&&merch.sections){
+   merchSections=merch.sections.slice().sort((a,b)=>Number(a.sortOrder||0)-Number(b.sortOrder||0));
+  }
+  const cats=Array.from(new Set(catalogProducts.map(p=>p.category).filter(Boolean))).sort();
+  const sel=document.getElementById('catFilter');
+  const cur=sel.value;
+  sel.innerHTML='<option value="">All Categories ('+cats.length+')</option>'+cats.map(c=>'<option value="'+esc(c)+'"'+(c===cur?' selected':'')+'>'+esc(c)+'</option>').join('');
+  renderCatalog();
+ }catch(e){m.className='err';m.textContent='Could not load catalog: '+e.message}
+}
+
+function renderCatalog(){
+ const m=document.getElementById('catMsg'),grid=document.getElementById('catGrid');
+ const q=String(document.getElementById('catSearch')?.value||'').trim().toLowerCase();
+ const cat=document.getElementById('catFilter')?.value||'';
+ const sort=document.getElementById('catSort')?.value||'newest';
+ let list=catalogProducts.filter(p=>{
+  if(cat&&p.category!==cat)return false;
+  if(!q)return true;
+  return String(p.id).includes(q)||String(p.name||'').toLowerCase().includes(q)||String(p.seller_name||'').toLowerCase().includes(q)||String(p.category||'').toLowerCase().includes(q);
+ });
+ if(sort==='price_asc')list=list.slice().sort((a,b)=>Number(a.price_paise)-Number(b.price_paise));
+ else if(sort==='price_desc')list=list.slice().sort((a,b)=>Number(b.price_paise)-Number(a.price_paise));
+ else if(sort==='stock_asc')list=list.slice().sort((a,b)=>Number(a.stock_quantity)-Number(b.stock_quantity));
+ m.className='muted';m.textContent=list.length+' product(s) shown';
+ if(!list.length){grid.innerHTML='<div class="empty">No matching published products found.</div>';return}
+ const zoneOpts=merchSections.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.title||s.id)+'</option>').join('');
+ grid.innerHTML=list.map(p=>{
+  const img=p.image_url||FALLBACK_IMG;
+  const mrp=Number(p.original_price_paise||p.price_paise);
+  const price=Number(p.price_paise||0);
+  const disc=mrp>price?Math.round((mrp-price)*100/mrp):0;
+  return '<div class="prodCard">'+
+   '<div class="prodHead"><img src="'+esc(img)+'" onerror="this.src=FALLBACK_IMG"><div style="min-width:0;flex:1"><div style="font-weight:800;font-size:14px">#'+esc(p.id)+' · '+esc(p.name)+'</div><div class="muted">'+esc(p.category||'General')+' • '+esc(p.seller_name||'AARVO')+'</div><div style="margin-top:4px;font-weight:800">'+moneyPaise(price)+(disc>0?' <span class="muted" style="text-decoration:line-through">'+moneyPaise(mrp)+'</span> <span class="pill good">'+disc+'% OFF</span>':'')+'</div></div></div>'+
+   '<div style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill '+(Number(p.stock_quantity)>0?'good':'bad')+'">Stock: '+Number(p.stock_quantity||0)+'</span><span class="pill">★ '+Number(p.rating||0).toFixed(1)+'</span>'+(p.cod_enabled?'<span class="pill">COD</span>':'')+(p.online_payment_enabled?'<span class="pill">Online</span>':'')+'</div>'+
+   '<div style="display:flex;gap:6px;align-items:center"><select id="pin-zone-'+esc(p.id)+'" style="margin-top:0;flex:1">'+zoneOpts+'</select><button type="button" class="accent sm" onclick="quickPinProduct('+inlineArg(p.id)+')">+ Pin</button></div>'+
+   '<div class="actions"><button type="button" class="sec sm" onclick="jumpCreateDeal('+Number(p.id)+')">Create Deal</button></div>'+
+   '<div id="pin-msg-'+esc(p.id)+'" class="muted" style="font-size:11px"></div>'+
+  '</div>';
+ }).join('');
+}
+
+async function quickPinProduct(prodId){
+ const sel=document.getElementById('pin-zone-'+prodId);
+ const msgEl=document.getElementById('pin-msg-'+prodId);
+ const zoneKey=sel?.value;
+ if(!zoneKey)return;
+ const sec=merchSections.find(s=>s.id===zoneKey);
+ if(!sec)return;
+ msgEl.className='muted';msgEl.textContent='Pinning to '+zoneKey+'…';
+ try{
+  const nextPins=Array.from(new Set([...(sec.pinnedProductIds||[]).map(String),String(prodId)]));
+  await api('/v1/admin/home/merchandising/'+encodeURIComponent(zoneKey),{method:'PUT',body:JSON.stringify({
+   title:sec.title,subtitle:sec.subtitle||'',badgeText:sec.badgeText||'',enabled:true,maxItems:Number(sec.maxItems||3),sortOrder:Number(sec.sortOrder||0),pinnedProductIds:nextPins
+  })});
+  sec.pinnedProductIds=nextPins;sec.enabled=true;
+  msgEl.className='ok';msgEl.textContent='Pinned live to '+(sec.title||zoneKey)+'!';
+ }catch(e){msgEl.className='err';msgEl.textContent='Pin failed: '+e.message}
+}
+
+function jumpCreateDeal(prodId){
+ document.getElementById('dealProductId').value=String(prodId);
+ jumpTab('deals');
+}
+
+/* ================= SELLERS ================= */
+let cachedSellers=[];
+async function loadSellers(){
+ const m=document.getElementById('sellerMsg'),rows=document.getElementById('sellerRows');
+ m.className='muted';m.textContent='Loading seller applications…';rows.innerHTML='';
+ try{
+  const d=await api('/v1/admin/sellers/onboarding');
+  cachedSellers=pickList(d);
+  renderSellers();
+ }catch(e){m.className='err';m.textContent='Could not load seller applications: '+e.message}
+}
+
+function renderSellers(){
+ const m=document.getElementById('sellerMsg'),rows=document.getElementById('sellerRows');
+ const q=String(document.getElementById('sellerSearch')?.value||'').trim().toLowerCase();
+ const st=document.getElementById('sellerStatusFilter')?.value||'';
+ const list=cachedSellers.filter(s=>{
+  const status=String(s.onboarding_status||s.status||'PENDING').toUpperCase();
+  if(st&&status!==st)return false;
+  if(!q)return true;
+  return [s.business_name,s.businessName,s.store_name,s.business_email,s.email,s.pan,s.gstin,s.pickup_city].filter(Boolean).join(' ').toLowerCase().includes(q);
+ });
+ if(!list.length){rows.innerHTML='<tr><td colspan="6" class="empty">No matching seller onboarding records found.</td></tr>';m.textContent='0 seller record(s)';return}
+ m.className='muted';m.textContent=list.length+' seller record(s)';
+ rows.innerHTML=list.map(s=>{
+  const id=s.seller_id||s.sellerId||s.user_id||s.userId||s.id;
+  const name=s.business_name||s.businessName||s.store_name||s.storeName||'Seller';
+  const kyc=[s.pan&&('PAN: '+s.pan),s.gstin&&('GST: '+s.gstin),'KYC review: '+(s.kyc_review_status||'PENDING'),s.kyc_review_notes&&('Review note: '+s.kyc_review_notes),s.account_holder_name&&('Account holder: '+s.account_holder_name),s.ifsc&&('IFSC: '+s.ifsc),s.pickup_address&&('Address: '+s.pickup_address)].filter(Boolean).map(esc).join('<br>')||'KYC not provided';
+  const payout=s.payout_account_ready?'Ready':(s.bank_account_last4?'•••• '+s.bank_account_last4:'Not ready');
+  const pickup=[s.pickup_city,s.pickup_state,s.pickup_postal_code].filter(Boolean).join(', ')||'Not set';
+  return '<tr><td><b>'+esc(name)+'</b><br><span class="muted">'+esc(s.business_email||s.email||'')+'</span></td><td>'+kyc+'</td><td>'+esc(payout)+'</td><td>'+esc(pickup)+'</td><td>'+statusPill(s.onboarding_status||s.status)+'</td><td><div class="actions"><button onclick="viewKycDocuments('+inlineArg(id)+')">Documents</button><button onclick="reviewKyc('+inlineArg(id)+')">Review KYC</button><button class="approve" onclick="reviewSeller('+inlineArg(id)+',\'APPROVE\')">Approve</button><button class="reject" onclick="reviewSeller('+inlineArg(id)+',\'REJECT\')">Reject</button></div></td></tr>';
+ }).join('');
+}
+
 async function viewKycDocuments(id){
  if(!id)return;
  openActionModal('Seller documents','<p class="muted">Loading private documents…</p>');
  try{
   const d=await api('/v1/admin/sellers/'+encodeURIComponent(id)+'/kyc-documents');
   const docs=d.documents||[];
-  if(!docs.length){
-   setActionBody('<p>No KYC documents are recorded for this seller yet.</p><p class="muted">If the seller has uploaded a file but it is missing here, confirm private document storage is configured in the API service and ask the seller to upload again.</p>');
-   return;
-  }
-  setActionBody(docs.map((doc,i)=>'<div class="docRow"><b>'+esc(doc.document_type||'Document')+'</b><br>'+esc(doc.original_filename||'Unnamed file')+'<br><span class="muted">Status: '+esc(doc.status||'SUBMITTED')+' · '+Math.ceil(Number(doc.size_bytes||0)/1024)+' KB</span><div class="modalActions"><button type="button" onclick="openSellerDocument('+inlineArg(id)+','+inlineArg(doc.id)+')">Open / Download</button><button type="button" onclick="reviewSellerDocument('+inlineArg(id)+','+inlineArg(doc.id)+')">Review document</button></div></div>').join(''));
+  if(!docs.length){setActionBody('<p>No KYC documents are recorded for this seller yet.</p><p class="muted">If the seller has uploaded a file but it is missing here, confirm private document storage is configured in the API service and ask the seller to upload again.</p>');return}
+  setActionBody(docs.map(doc=>'<div class="docRow"><b>'+esc(doc.document_type||'Document')+'</b><br>'+esc(doc.original_filename||'Unnamed file')+'<br><span class="muted">Status: '+esc(doc.status||'SUBMITTED')+' · '+Math.ceil(Number(doc.size_bytes||0)/1024)+' KB</span><div class="modalActions"><button type="button" onclick="openSellerDocument('+inlineArg(id)+','+inlineArg(doc.id)+')">Open / Download</button><button type="button" onclick="reviewSellerDocument('+inlineArg(id)+','+inlineArg(doc.id)+')">Review document</button></div></div>').join(''));
  }catch(e){setActionMessage('Could not load documents: '+e.message,true)}
 }
 async function openSellerDocument(sellerId,documentId){
@@ -102,8 +1020,7 @@ async function openSellerDocument(sellerId,documentId){
  }catch(e){setActionMessage('Could not open document: '+e.message,true)}
 }
 async function reviewSellerDocument(sellerId,documentId){
- const status=prompt('Document status: ACCEPTED or REJECTED','ACCEPTED');
- if(!status)return;
+ const status=prompt('Document status: ACCEPTED or REJECTED','ACCEPTED');if(!status)return;
  const normalized=status.trim().toUpperCase();
  if(!['ACCEPTED','REJECTED'].includes(normalized)){setActionMessage('Choose ACCEPTED or REJECTED.',true);return}
  const note=normalized==='REJECTED'?(prompt('Reason for rejection (required):')||''):(prompt('Optional review note:')||'');
@@ -112,7 +1029,7 @@ async function reviewSellerDocument(sellerId,documentId){
   setActionMessage('Saving document review…');
   await api('/v1/admin/sellers/'+encodeURIComponent(sellerId)+'/kyc-documents/'+encodeURIComponent(documentId)+'/review',{method:'POST',body:JSON.stringify({status:normalized,note})});
   setActionMessage('Document review saved successfully.');
-  await viewKycDocuments(sellerId); await loadSellers();
+  await viewKycDocuments(sellerId);await loadSellers();
  }catch(e){setActionMessage('Could not save document review: '+e.message,true)}
 }
 async function reviewKyc(id){
@@ -120,21 +1037,17 @@ async function reviewKyc(id){
  openActionModal('Review seller KYC','<p>Choose the review result. Mark VERIFIED only after checking the original documents.</p><label for="kycDecision">KYC status</label><select id="kycDecision"><option value="IN_REVIEW">In review</option><option value="VERIFIED">Verified — original documents checked</option><option value="REJECTED">Rejected</option></select><label for="kycNotes">Review notes (required for rejection)</label><textarea id="kycNotes" rows="3" maxlength="1000" placeholder="Enter notes or rejection reason"></textarea><div class="modalActions"><button type="button" class="approve" onclick="submitKycReview('+inlineArg(id)+')">Save KYC review</button></div>');
 }
 async function submitKycReview(id){
- const status=document.getElementById('kycDecision')?.value;
- const notes=document.getElementById('kycNotes')?.value.trim()||'';
+ const status=document.getElementById('kycDecision')?.value,notes=document.getElementById('kycNotes')?.value.trim()||'';
  if(status==='REJECTED'&&!notes){setActionMessage('Enter a rejection reason before saving.',true);return}
  if(status==='VERIFIED'&&!confirm('Confirm that you personally checked the seller’s original documents?'))return;
  try{
   setActionMessage('Saving KYC review…');
   await api('/v1/admin/sellers/'+encodeURIComponent(id)+'/kyc-review',{method:'POST',body:JSON.stringify({status,notes})});
-  setActionMessage('KYC review saved. Refreshing seller status…');
-  await loadSellers();
-  setActionMessage('KYC review saved successfully.');
+  await loadSellers();setActionMessage('KYC review saved successfully.');
  }catch(e){setActionMessage('KYC review failed: '+e.message,true)}
 }
 async function reviewSeller(id,decision){
- if(!id)return;
- let reason='';
+ if(!id)return;let reason='';
  try{
   if(decision==='REJECT'){reason=prompt('Rejection reason (required):')||'';if(!reason.trim())return alert('Rejection reason is required.')}
   if(!confirm(decision==='APPROVE'?'Approve this seller onboarding? Approval is allowed only after KYC is VERIFIED.':'Reject this seller onboarding?'))return;
@@ -142,10 +1055,7 @@ async function reviewSeller(id,decision){
   await api('/v1/admin/sellers/'+encodeURIComponent(id)+'/onboarding/review',{method:'POST',body:JSON.stringify({decision,reason})});
   m.className='ok';m.textContent=decision==='APPROVE'?'Seller approved successfully.':'Seller rejected successfully.';
   await loadSellers();
- }catch(e){
-  const m=document.getElementById('sellerMsg');m.className='err';m.textContent='Seller review failed: '+e.message;
-  alert('Seller review failed: '+e.message);
- }
+ }catch(e){const m=document.getElementById('sellerMsg');m.className='err';m.textContent='Seller review failed: '+e.message;alert('Seller review failed: '+e.message)}
 }
 
 function openActionModal(title,body){
@@ -155,131 +1065,144 @@ function closeActionModal(){document.getElementById('actionModal').classList.add
 function setActionBody(body){document.getElementById('actionModalBody').innerHTML=body}
 function setActionMessage(message,isError=false){const el=document.getElementById('actionModalMsg');el.className=isError?'err':'muted';el.textContent=message}
 
-function moneyPaise(v){return '₹'+(Number(v||0)/100).toLocaleString('en-IN',{maximumFractionDigits:2})}
-function orderAddress(o){let a=o.address_json||o.address||{};if(typeof a==='string'){try{a=JSON.parse(a)}catch{a={}}}return [a.fullName||a.name,a.phone,a.line1,a.line2,a.city,a.state,a.postalCode].filter(Boolean).join(' • ')}
+/* ================= ORDERS & DELIVERY ================= */
+let cachedOrders=[];
+function orderAddress(o){let a=o.address_json||o.address||{};if(typeof a==='string'){try{a=JSON.parse(a)}catch{a={}}}return [a.fullName||a.name||o.buyer_name,a.phone||o.buyer_phone,a.line1,a.line2,a.city,a.state,a.postalCode].filter(Boolean).join(' • ')}
+
 async function loadOrders(){
  const m=document.getElementById('orderMsg'),rows=document.getElementById('orderRows');
  m.className='muted';m.textContent='Loading orders…';rows.innerHTML='';
  try{
   const data=await api('/v1/admin/orders');
-  const list=Array.isArray(data)?data:(data.orders||data.items||data.data||[]);
-  m.textContent=list.length+' order(s)';
-  if(!list.length){rows.innerHTML='<tr><td colspan="6" class="empty">No orders found yet.</td></tr>';return}
-  rows.innerHTML=list.map(o=>{
-   const id=o.id||o.order_id||o.orderId,status=String(o.status||'UNKNOWN').toUpperCase();
-   const payment=String(o.payment_status||o.paymentStatus||'UNKNOWN').toUpperCase();
-   const addr=orderAddress(o)||('Buyer ID: '+(o.buyer_id||o.buyerId||'—'));
-   const tracking=o.tracking_json||o.trackingJson||{};
-   const shipments=Array.isArray(tracking.shipments)?tracking.shipments:[];
-   const sellerCount=Number(o.seller_count||o.sellerCount||0),packedCount=Number(o.packed_seller_count||o.packedSellerCount||0),activeJobs=Number(o.active_shipment_jobs||o.activeShipmentJobs||0);
-   const readyToShip=sellerCount>0&&packedCount>=sellerCount;
-   const missingPackageItems=Number(o.missing_package_items||o.missingPackageItems||0);
-   const canShip=['CONFIRMED','PACKED','PROCESSING','PAID'].includes(status)&&readyToShip&&missingPackageItems===0&&activeJobs===0&&shipments.length<sellerCount;
-   const canRefund=payment==='CAPTURED'&&!!(o.gateway_payment_id||o.gatewayPaymentId);
-   const isCod=String(o.payment_method||o.paymentMethod||'').toUpperCase()==='COD';
-   const collected=!!(o.cod_collected_at||o.codCollectedAt)||payment==='COD_COLLECTED';
-   const trackingLines=shipments.map(s=>{
-    const courier=esc(s.courier_name||s.carrier||'Shiprocket'),awb=esc(s.awb||'AWB pending');
-    const url=String(s.tracking_url||'');
-    const link=url.startsWith('https://shiprocket.co/tracking/')?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Track</a>':'';
-    return courier+' · AWB '+awb+' '+link;
-   }).join('<br>');
-   let actions='<div class="actions">';
-   if(canShip)actions+='<button onclick="createShipment('+inlineArg(id)+')">Create shipment</button>';
-   else if(activeJobs>0)actions+='<span class="muted">Shiprocket queued / processing ('+activeJobs+')</span>';
-   else if(missingPackageItems>0)actions+='<span class="warn">Parcel details missing for '+missingPackageItems+' item(s). Ask seller to add measured dimensions and weight.</span>';
-   else if(['CONFIRMED','PACKED','PROCESSING','PAID'].includes(status)&&shipments.length<sellerCount)actions+='<span class="muted">Waiting for seller packing ('+packedCount+'/'+sellerCount+')</span>';
-   else if(shipments.length)actions+='<span class="ok">Shipment created ('+shipments.length+'/'+sellerCount+')</span>';
-   if(isCod&&status==='DELIVERED'&&!collected)actions+='<button class="approve" onclick="collectCod('+inlineArg(id)+')">Record cash collected</button>';
-   if(canRefund)actions+='<button class="reject" onclick="refundOrder('+inlineArg(id)+','+Number(o.total_paise||o.totalPaise||0)+')">Refund</button>';
-   if(actions==='<div class="actions">')actions+='—';else actions+='</div>';
-   return '<tr><td><b>'+esc(String(id||'—'))+'</b><br><span class="muted">'+esc(o.created_at?new Date(o.created_at).toLocaleString():o.createdAt?new Date(o.createdAt).toLocaleString():'')+'</span></td><td>'+esc(addr)+'</td><td>'+moneyPaise(o.total_paise||o.totalPaise)+'</td><td>'+statusPill(isCod?'COD · '+payment:payment)+(collected?'<br><small class="muted">Ref: '+esc(o.cod_collection_reference||'recorded')+'</small>':'')+'</td><td>'+statusPill(status)+(trackingLines?'<br><small>'+trackingLines+'</small>':tracking.status?'<br><small class="muted">'+esc(tracking.status)+'</small>':'')+'</td><td>'+actions+'</td></tr>';
-  }).join('');
+  cachedOrders=Array.isArray(data)?data:(data.orders||data.items||data.data||[]);
+  renderOrders();
  }catch(e){m.className='err';m.textContent='Could not load orders: '+e.message}
+}
+
+function renderOrders(){
+ const m=document.getElementById('orderMsg'),rows=document.getElementById('orderRows');
+ const q=String(document.getElementById('orderSearch')?.value||'').trim().toLowerCase();
+ const st=document.getElementById('orderStatusFilter')?.value||'';
+ const list=cachedOrders.filter(o=>{
+  const status=String(o.status||'UNKNOWN').toUpperCase();
+  if(st&&status!==st)return false;
+  if(!q)return true;
+  return [o.id,o.order_id,o.buyer_name,o.buyer_phone,orderAddress(o)].filter(Boolean).join(' ').toLowerCase().includes(q);
+ });
+ m.className='muted';m.textContent=list.length+' order(s)';
+ if(!list.length){rows.innerHTML='<tr><td colspan="6" class="empty">No matching orders found.</td></tr>';return}
+ rows.innerHTML=list.map(o=>{
+  const id=o.id||o.order_id||o.orderId,status=String(o.status||'UNKNOWN').toUpperCase();
+  const payment=String(o.payment_status||o.paymentStatus||'UNKNOWN').toUpperCase();
+  const addr=orderAddress(o)||('Buyer ID: '+(o.buyer_id||o.buyerId||'—'));
+  const tracking=o.tracking_json||o.trackingJson||{};
+  const shipments=Array.isArray(tracking.shipments)?tracking.shipments:[];
+  const sellerCount=Number(o.seller_count||o.sellerCount||0),packedCount=Number(o.packed_seller_count||o.packedSellerCount||0),activeJobs=Number(o.active_shipment_jobs||o.activeShipmentJobs||0);
+  const readyToShip=sellerCount>0&&packedCount>=sellerCount;
+  const missingPackageItems=Number(o.missing_package_items||o.missingPackageItems||0);
+  const canShip=['CONFIRMED','PACKED','PROCESSING','PAID'].includes(status)&&readyToShip&&missingPackageItems===0&&activeJobs===0&&shipments.length<sellerCount;
+  const canAssignRider=['PAID','PACKED','SHIPPED'].includes(status);
+  const canRefund=payment==='CAPTURED'&&!!(o.gateway_payment_id||o.gatewayPaymentId);
+  const isCod=String(o.payment_method||o.paymentMethod||'').toUpperCase()==='COD';
+  const collected=!!(o.cod_collected_at||o.codCollectedAt)||payment==='COD_COLLECTED';
+  const trackingLines=shipments.map(s=>{
+   const courier=esc(s.courier_name||s.carrier||'Shiprocket'),awb=esc(s.awb||'AWB pending');
+   const url=String(s.tracking_url||'');
+   const link=url.startsWith('https://shiprocket.co/tracking/')?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Track</a>':'';
+   return courier+' · AWB '+awb+' '+link;
+  }).join('<br>');
+  let actions='<div class="actions">';
+  if(canShip)actions+='<button onclick="createShipment('+inlineArg(id)+')">Create shipment</button>';
+  else if(activeJobs>0)actions+='<span class="muted">Shiprocket queued ('+activeJobs+')</span>';
+  else if(missingPackageItems>0)actions+='<span class="pill warn">Parcel details missing ('+missingPackageItems+')</span>';
+  else if(['CONFIRMED','PACKED','PROCESSING','PAID'].includes(status)&&shipments.length<sellerCount)actions+='<span class="muted">Waiting packing ('+packedCount+'/'+sellerCount+')</span>';
+  else if(shipments.length)actions+='<span class="ok">Shipped ('+shipments.length+'/'+sellerCount+')</span>';
+  if(canAssignRider)actions+='<button class="sec" onclick="openAssignRiderModal('+inlineArg(id)+')">Assign Rider</button>';
+  if(isCod&&status==='DELIVERED'&&!collected)actions+='<button class="approve" onclick="collectCod('+inlineArg(id)+')">Record cash collected</button>';
+  if(canRefund)actions+='<button class="reject" onclick="refundOrder('+inlineArg(id)+','+Number(o.total_paise||o.totalPaise||0)+')">Refund</button>';
+  if(actions==='<div class="actions">')actions+='—';else actions+='</div>';
+  return '<tr><td><b>'+esc(String(id||'—'))+'</b><br><span class="muted">'+esc(o.created_at?new Date(o.created_at).toLocaleString():o.createdAt?new Date(o.createdAt).toLocaleString():'')+'</span></td><td>'+esc(addr)+'</td><td>'+moneyPaise(o.total_paise||o.totalPaise)+'</td><td>'+statusPill(isCod?'COD · '+payment:payment)+(collected?'<br><small class="muted">Ref: '+esc(o.cod_collection_reference||'recorded')+'</small>':'')+'</td><td>'+statusPill(status)+(trackingLines?'<br><small>'+trackingLines+'</small>':tracking.status?'<br><small class="muted">'+esc(tracking.status)+'</small>':'')+'</td><td>'+actions+'</td></tr>';
+ }).join('');
+}
+
+async function openAssignRiderModal(orderId){
+ openActionModal('Assign Rider to Order','<p class="muted">Loading active riders…</p>');
+ try{
+  const riders=(await api('/v1/admin/riders')).filter(r=>r.active!==false);
+  if(!riders.length){setActionBody('<p>No active riders found. Go to the <b>Riders</b> tab to create one first.</p>');return}
+  setActionBody('<p>Order: <b>'+esc(orderId)+'</b></p><label>Select Active Rider</label><select id="assignRiderSelect">'+riders.map(r=>'<option value="'+esc(r.rider_id)+'">'+esc(r.display_name||'Rider')+' ('+esc(r.phone||'')+')</option>').join('')+'</select><div class="modalActions"><button type="button" class="approve" onclick="submitAssignRider('+inlineArg(orderId)+')">Assign Rider</button></div>');
+ }catch(e){setActionMessage('Could not load riders: '+e.message,true)}
+}
+async function submitAssignRider(orderId){
+ const riderId=document.getElementById('assignRiderSelect')?.value;
+ if(!riderId)return;
+ try{
+  setActionMessage('Assigning rider…');
+  await api('/v1/admin/orders/'+encodeURIComponent(orderId)+'/assign-rider',{method:'POST',body:JSON.stringify({riderId})});
+  setActionMessage('Rider assigned successfully!');
+  loadOrders();
+ }catch(e){setActionMessage('Assign failed: '+e.message,true)}
 }
 async function collectCod(id){const reference=prompt('Enter cash collection receipt/reference. Record only after cash was actually received.');if(reference===null)return;if(!reference.trim())return alert('A collection reference is required.');if(!confirm('Confirm cash was collected for delivered COD order '+id+'?'))return;try{await api('/v1/admin/orders/'+encodeURIComponent(id)+'/cod-collect',{method:'POST',body:JSON.stringify({reference:reference.trim()})});alert('COD cash collection recorded.');loadOrders()}catch(e){alert('Could not record COD collection: '+e.message)}}
 async function recordManualPayout(){const sellerId=document.getElementById('manualSellerId').value.trim(),amount=Number(document.getElementById('manualPayoutAmount').value),reference=document.getElementById('manualPayoutReference').value.trim(),memo=document.getElementById('manualPayoutMemo').value.trim(),m=document.getElementById('manualPayoutMsg');if(!sellerId||!Number.isFinite(amount)||amount<=0||!reference||!memo){m.className='err';m.textContent='Enter seller ID, valid amount, reference and memo.';return}if(!confirm('Confirm seller '+sellerId+' has already received ₹'+amount.toFixed(2)+'? This records a real manual payout in AARVO ledger.'))return;m.className='muted';m.textContent='Recording payout…';try{const result=await api('/v1/admin/sellers/'+encodeURIComponent(sellerId)+'/manual-payout',{method:'POST',body:JSON.stringify({amountPaise:Math.round(amount*100),reference,memo})});m.className='ok';m.textContent='Payout recorded. Available balance after payout: '+moneyPaise(result.availableAfterPaise);document.getElementById('manualPayoutAmount').value='';document.getElementById('manualPayoutReference').value='';document.getElementById('manualPayoutMemo').value=''}catch(e){m.className='err';m.textContent='Payout not recorded: '+e.message}}
 async function validateShiprocket(){const button=document.getElementById('shiprocketConnectBtn'),status=document.getElementById('shiprocketStatus');button.disabled=true;button.textContent='Connecting…';status.className='muted';status.textContent='Checking Shiprocket API credentials and pickup-address access…';try{const result=await api('/v1/admin/delivery/shiprocket/validate',{method:'POST',body:JSON.stringify({})});const names=Array.isArray(result.pickupNames)?result.pickupNames:[];status.className='ok';status.innerHTML='<b>Connected successfully.</b><br>API login: verified<br>Pickup address access: verified ('+Number(result.pickupCount||0)+')'+(names.length?'<br>Pickup locations: '+names.map(esc).join(', '):'<br>No pickup location is listed in Shiprocket yet.')+'<br><span class="muted">Safety: no shipment, AWB or pickup booking was created.</span>';}catch(e){status.className='err';const message=String(e.message||'Connection test failed');status.textContent=message==='SHIPROCKET_CREDENTIALS_NOT_CONFIGURED'?'Shiprocket credentials are not configured on the AARVO API server.':message+' — check the Shiprocket API email/password and server configuration.';}finally{button.disabled=false;button.textContent='Connect / Test Shiprocket';}}
 async function createShipment(id){if(!confirm('Create a third-party delivery shipment for order '+id+'? This may create a real shipment with the configured provider.'))return;try{await api('/v1/admin/orders/'+encodeURIComponent(id)+'/third-party-delivery',{method:'POST',body:JSON.stringify({})});alert('Shipment request accepted. Refresh orders to verify tracking.');loadOrders()}catch(e){alert('Shipment was not created: '+e.message)}}
 async function refundOrder(id,totalPaise){const raw=prompt('Refund amount in rupees. Enter full amount ('+(totalPaise/100).toFixed(2)+') for full refund, or a smaller amount for partial refund.',''+(totalPaise/100).toFixed(2));if(raw===null)return;const amount=Number(raw);if(!Number.isFinite(amount)||amount<=0||amount>totalPaise/100)return alert('Enter a valid amount not exceeding the order total.');if(!confirm('Confirm refund of ₹'+amount.toFixed(2)+' for order '+id+'? This submits a real payment refund.'))return;try{await api('/v1/admin/orders/'+encodeURIComponent(id)+'/refund',{method:'POST',body:JSON.stringify({amountPaise:Math.round(amount*100)})});alert('Refund request processed by payment provider.');loadOrders()}catch(e){alert('Refund failed: '+e.message)}}
-async function loadDeals(){const m=document.getElementById('dealMsg'),rows=document.getElementById('dealRows');m.textContent='Loading product deals…';rows.innerHTML='';try{const list=await api('/v1/admin/deals');m.textContent=list.length+' deal record(s)';if(!list.length){rows.innerHTML='<tr><td colspan="7" class="empty">No deals yet. Seller submissions will appear here.</td></tr>';return}rows.innerHTML=list.map(d=>{const pending=d.status==='PENDING';const actions=pending?'<div class="actions"><button class="approve" onclick="reviewDeal('+Number(d.id)+',\'APPROVE\')">Approve</button><button class="reject" onclick="reviewDeal('+Number(d.id)+',\'REJECT\')">Reject</button></div>':'—';return '<tr><td><b>'+esc(d.name)+'</b><br><span class="muted">#'+esc(d.productId)+'</span></td><td>'+esc(String(d.sellerId||'').slice(0,12))+'</td><td>'+moneyPaise(d.originalPricePaise)+' → '+moneyPaise(d.dealPricePaise)+'</td><td>'+esc(d.discountPercent)+'% OFF</td><td>'+esc(new Date(d.endsAt).toLocaleString())+'</td><td>'+statusPill(d.status)+'</td><td>'+actions+'</td></tr>'}).join('')}catch(e){m.className='err';m.textContent='Could not load deals: '+e.message}}
+
+/* ================= DEALS ================= */
+async function loadDeals(){const m=document.getElementById('dealMsg'),rows=document.getElementById('dealRows');m.className='muted';m.textContent='Loading product deals…';rows.innerHTML='';try{const list=await api('/v1/admin/deals');m.textContent=list.length+' deal record(s)';if(!list.length){rows.innerHTML='<tr><td colspan="7" class="empty">No deals yet. Seller submissions will appear here.</td></tr>';return}rows.innerHTML=list.map(d=>{const pending=d.status==='PENDING';const actions=pending?'<div class="actions"><button class="approve" onclick="reviewDeal('+Number(d.id)+',\'APPROVE\')">Approve</button><button class="reject" onclick="reviewDeal('+Number(d.id)+',\'REJECT\')">Reject</button></div>':'—';return '<tr><td><b>'+esc(d.name)+'</b><br><span class="muted">#'+esc(d.productId)+'</span></td><td>'+esc(String(d.sellerId||'').slice(0,12))+'</td><td>'+moneyPaise(d.originalPricePaise)+' → '+moneyPaise(d.dealPricePaise)+'</td><td>'+esc(d.discountPercent)+'% OFF</td><td>'+esc(new Date(d.endsAt).toLocaleString())+'</td><td>'+statusPill(d.status)+'</td><td>'+actions+'</td></tr>'}).join('')}catch(e){m.className='err';m.textContent='Could not load deals: '+e.message}}
 async function reviewDeal(id,decision){const adminNote=decision==='REJECT'?(prompt('Reason for rejection (optional):')||''):'';if(!confirm((decision==='APPROVE'?'Approve':'Reject')+' this product deal?'))return;try{await api('/v1/admin/deals/'+id+'/review',{method:'POST',body:JSON.stringify({decision,adminNote})});await loadDeals()}catch(e){alert('Deal review failed: '+e.message)}}
 async function createAdminDeal(){const msgEl=document.getElementById('dealCreateMsg');msgEl.className='muted';try{const productId=Number(document.getElementById('dealProductId').value),discountPercent=Number(document.getElementById('dealDiscount').value),raw=document.getElementById('dealEndsAt').value,adminNote=document.getElementById('dealAdminNote').value;if(!productId||!raw)throw new Error('Enter a product ID and end date.');const endsAt=new Date(raw).toISOString();await api('/v1/admin/deals',{method:'POST',body:JSON.stringify({productId,discountPercent,endsAt,adminNote})});msgEl.className='ok';msgEl.textContent='Deal published. Discount applies at checkout until it expires.';await loadDeals()}catch(e){msgEl.className='err';msgEl.textContent=e.message}}
 
-let cachedMerchProducts=[];
-async function loadMerchandising(){
- const m=document.getElementById('merchMsg'),list=document.getElementById('merchList');
- m.className='muted';m.textContent='Loading merchandising sections & published products…';list.innerHTML='';
+/* ================= DISPUTES & RETURNS ================= */
+async function loadDisputes(){
+ const m=document.getElementById('disputeMsg'),rows=document.getElementById('disputeRows');
+ m.className='muted';m.textContent='Loading disputes & return requests…';rows.innerHTML='';
  try{
-  const data=await api('/v1/admin/home/merchandising');
-  const sections=data.sections||[];cachedMerchProducts=data.products||[];
-  m.textContent=sections.length+' merchandising zones • '+cachedMerchProducts.length+' published products available';
-  const themes={still_looking:'Periwinkle Frost',brands_spotlight:'Pearl Rose Studio',top_value_deals:'Golden Amber Grid',suggested_for_you:'Mint-Sage Botanical',more_products:'Warm Terracotta Sand'};
-  list.innerHTML=sections.map(s=>{
-   const pinnedStr=(s.pinnedProductIds||[]).join(', ');
-   const opts=cachedMerchProducts.map(p=>'<option value="'+esc(p.id)+'">#'+esc(p.id)+' • '+esc(p.name)+' ('+moneyPaise(p.price_paise)+')</option>').join('');
-   return '<div class="merch-zone"><div class="merch-zone-head"><div><h3>'+esc(s.title)+'</h3><div class="muted">Home section: '+esc(s.id)+' · '+esc(themes[s.id]||'AARVO theme')+'</div></div><span class="pill '+(s.enabled?'good':'bad')+'">'+(s.enabled?'VISIBLE':'HIDDEN')+'</span></div><div class="merch-intro">Is section mein jo products chunenge, wahi yahan dikhenge. ↑ ↓ se unka order badlein. Sabse upar wala product pehle dikhega.</div><div class="merch-zone-grid"><div><label>Section title</label><input id="merch-title-'+esc(s.id)+'" value="'+esc(s.title)+'"></div><div><label>Short description</label><input id="merch-sub-'+esc(s.id)+'" value="'+esc(s.subtitle||'')+'"></div><div><label>Badge (optional)</label><input id="merch-badge-'+esc(s.id)+'" value="'+esc(s.badgeText||'')+'"></div><div><label>Show on Home?</label><select id="merch-en-'+esc(s.id)+'"><option value="true"'+(s.enabled?' selected':'')+'>Yes, show</option><option value="false"'+(!s.enabled?' selected':'')+'>No, hide</option></select></div><div><label>Maximum product cards</label><input id="merch-max-'+esc(s.id)+'" type="number" min="1" max="200" value="'+Number(s.maxItems||3)+'"></div><div><label>Section position (1 = first)</label><input id="merch-order-'+esc(s.id)+'" type="number" min="0" max="20" value="'+Number(s.sortOrder||0)+'"></div></div><input type="hidden" id="merch-pins-'+esc(s.id)+'" value="'+esc(pinnedStr)+'"><div style="margin-top:14px"><label><b>1. Add product</b></label><div class="merch-add-row"><select id="merch-add-'+esc(s.id)+'"><option value="">Choose a published product…</option>'+opts+'</select><button type="button" class="approve" onclick="addMerchProduct('+inlineArg(s.id)+')">+ Add product</button></div><div class="merch-product-count" id="merch-count-'+esc(s.id)+'"></div><div style="margin-top:14px"><b>2. Arrange products</b><div class="muted" style="font-size:12px;margin-top:4px">↑ Move up · ↓ Move down · × Remove</div><div id="merch-pin-order-'+esc(s.id)+'" class="merch-pin-order"></div></div></div><div class="actions" style="margin-top:14px"><button class="approve" onclick="saveMerchSection('+inlineArg(s.id)+')">Save this Home section</button></div><div id="merch-msg-'+esc(s.id)+'" class="muted" style="margin-top:8px"></div></div>';
-  }).join('');
-  sections.forEach(s=>renderMerchPinOrder(s.id));
- }catch(e){m.className='err';m.textContent='Could not load merchandising zones: '+e.message}
+  const list=await api('/v1/admin/disputes');
+  m.textContent=list.length+' dispute/return record(s)';
+  if(!list.length){rows.innerHTML='<tr><td colspan="6" class="empty">No buyer disputes or returns yet.</td></tr>';return}
+  rows.innerHTML=list.map(d=>'<tr><td><b>'+esc(d.order_id)+'</b><br><span class="muted">'+esc(new Date(d.created_at).toLocaleString())+'</span></td><td><b>'+esc(d.display_name||'Buyer')+'</b><br><span class="muted">'+esc(d.email||'')+'</span></td><td><b>'+esc(d.reason)+'</b><br><span class="muted">'+esc(d.details||'')+'</span></td><td>'+statusPill(d.status)+'</td><td>'+esc(d.resolution||'—')+'</td><td><div class="actions"><button class="sec" onclick="openDisputeModal('+inlineArg(d.id)+','+inlineArg(d.status)+','+inlineArg(d.resolution||'')+')">Resolve</button></div></td></tr>').join('');
+ }catch(e){m.className='err';m.textContent='Could not load disputes: '+e.message}
 }
-function getMerchPinIds(key){
- const inp=document.getElementById('merch-pins-'+key);
- if(!inp)return [];
- return Array.from(new Set(inp.value.split(',').map(x=>x.trim()).filter(x=>/^\d+$/.test(x)))).slice(0,200);
+function openDisputeModal(id,curStatus,curRes){
+ openActionModal('Resolve Dispute / Return','<label>Decision Status</label><select id="dispStatus"><option value="UNDER_REVIEW"'+(curStatus==='UNDER_REVIEW'?' selected':'')+'>UNDER_REVIEW</option><option value="RESOLVED"'+(curStatus==='RESOLVED'?' selected':'')+'>RESOLVED</option><option value="REJECTED"'+(curStatus==='REJECTED'?' selected':'')+'>REJECTED</option></select><label>Resolution Note</label><textarea id="dispNote" rows="3" maxlength="2000" placeholder="Explain resolution or next step">'+esc(curRes)+'</textarea><div class="modalActions"><button type="button" class="approve" onclick="submitDisputeResolution('+inlineArg(id)+')">Save Resolution</button></div>');
 }
-function renderMerchPinOrder(key){
- const host=document.getElementById('merch-pin-order-'+key);if(!host)return;
- const ids=getMerchPinIds(key);
- if(!ids.length){host.innerHTML='<div class="empty" style="padding:12px">Abhi koi product nahi chuna. Upar se product add karein.</div>';const count=document.getElementById('merch-count-'+key);if(count)count.textContent='0 products selected';return}
- const count=document.getElementById('merch-count-'+key);if(count)count.textContent=ids.length+' product(s) selected';
- host.innerHTML=ids.map((id,index)=>{
-  const p=cachedMerchProducts.find(item=>String(item.id)===id);
-  const name=p?esc(p.name):'Product #'+esc(id);
-  const meta=p?moneyPaise(p.price_paise)+' • '+esc(p.category||'Published product'):'Product details unavailable in current list';
-  return '<div class="merch-product-row"><div class="merch-pin-position">'+(index+1)+'</div><div><div class="merch-pin-name">'+name+'</div><div class="merch-pin-meta">'+meta+'</div></div><div class="merch-product-actions"><button type="button" title="Move up" '+(index===0?'disabled':'')+' onclick="moveMerchPin('+inlineArg(key)+','+index+',-1)">↑</button><button type="button" title="Move down" '+(index===ids.length-1?'disabled':'')+' onclick="moveMerchPin('+inlineArg(key)+','+index+',1)">↓</button><button type="button" class="remove" title="Remove" onclick="removeMerchPin('+inlineArg(key)+','+index+')">×</button></div></div>';
- }).join('');
-}
-function writeMerchPinIds(key,ids){
- const inp=document.getElementById('merch-pins-'+key);if(!inp)return;
- inp.value=ids.join(', ');renderMerchPinOrder(key);
-}
-function moveMerchPin(key,index,delta){
- const ids=getMerchPinIds(key),next=index+delta;
- if(next<0||next>=ids.length)return;
- const item=ids.splice(index,1)[0];ids.splice(next,0,item);writeMerchPinIds(key,ids);
-}
-function setMerchPinPosition(key,index,value){
- const ids=getMerchPinIds(key),target=Math.max(1,Math.min(ids.length,Number(value)||1))-1;
- if(index<0||index>=ids.length)return;
- const item=ids.splice(index,1)[0];ids.splice(target,0,item);writeMerchPinIds(key,ids);
-}
-function addMerchProduct(key){
- const select=document.getElementById('merch-add-'+key),id=select?.value;if(!id)return;
- const ids=getMerchPinIds(key);
- if(ids.includes(String(id))){alert('Ye product is section mein pehle se hai.');select.value='';return;}
- if(ids.length>=200){alert('Ek section mein maximum 200 products set kar sakte hain.');return;}
- ids.push(String(id));writeMerchPinIds(key,ids);select.value='';
-}
-function removeMerchPin(key,index){const ids=getMerchPinIds(key);if(index<0||index>=ids.length)return;ids.splice(index,1);writeMerchPinIds(key,ids);}
-async function saveMerchSection(key){
- const statusEl=document.getElementById('merch-msg-'+key);
- statusEl.className='muted';statusEl.textContent='Saving live merchandising section…';
+async function submitDisputeResolution(id){
+ const status=document.getElementById('dispStatus')?.value;
+ const resolution=document.getElementById('dispNote')?.value.trim()||'';
  try{
-  const pinnedProductIds=getMerchPinIds(key);
-  const rawMax=Number(document.getElementById('merch-max-'+key).value);
-  const maxItems=Math.max(1,Math.min(200,Number.isFinite(rawMax)?Math.floor(rawMax):3));
-  await api('/v1/admin/home/merchandising/'+encodeURIComponent(key),{method:'PUT',body:JSON.stringify({
-   title:document.getElementById('merch-title-'+key).value.trim(),
-   subtitle:document.getElementById('merch-sub-'+key).value.trim(),
-   badgeText:document.getElementById('merch-badge-'+key).value.trim(),
-   enabled:document.getElementById('merch-en-'+key).value==='true',
-   maxItems,
-   sortOrder:Number(document.getElementById('merch-order-'+key).value)||0,
-   pinnedProductIds
-  })});
-  statusEl.className='ok';statusEl.textContent='Saved! '+pinnedProductIds.length+' products selected. Home par maximum '+maxItems+' cards dikhenge.';
- }catch(e){statusEl.className='err';statusEl.textContent='Save failed: '+e.message}
+  setActionMessage('Saving dispute decision…');
+  await api('/v1/admin/disputes/'+encodeURIComponent(id)+'/resolve',{method:'POST',body:JSON.stringify({status,resolution})});
+  setActionMessage('Saved!');
+  closeActionModal();
+  loadDisputes();
+ }catch(e){setActionMessage('Failed: '+e.message,true)}
+}
+
+/* ================= RIDERS ================= */
+async function loadRiders(){
+ const m=document.getElementById('riderMsg'),rows=document.getElementById('riderRows');
+ m.className='muted';m.textContent='Loading riders…';rows.innerHTML='';
+ try{
+  const list=await api('/v1/admin/riders');
+  m.textContent=list.length+' rider(s)';
+  if(!list.length){rows.innerHTML='<tr><td colspan="4" class="empty">No riders registered yet.</td></tr>';return}
+  rows.innerHTML=list.map(r=>'<tr><td><b>'+esc(r.display_name||'Rider')+'</b><br><span class="muted">'+esc(r.rider_id)+'</span></td><td>'+esc(r.phone||'—')+'</td><td>'+esc(r.current_city||'Not set')+'</td><td>'+statusPill(r.active===false?'INACTIVE':'ACTIVE')+'</td></tr>').join('');
+ }catch(e){m.className='err';m.textContent='Could not load riders: '+e.message}
+}
+async function createRider(){
+ const m=document.getElementById('riderCreateMsg');
+ const displayName=document.getElementById('riderName').value.trim();
+ const phone=document.getElementById('riderPhone').value.trim();
+ const password=document.getElementById('riderPassword').value;
+ m.className='muted';m.textContent='Creating rider…';
+ try{
+  await api('/v1/admin/riders',{method:'POST',body:JSON.stringify({displayName,phone,password})});
+  m.className='ok';m.textContent='Rider account created!';
+  document.getElementById('riderName').value='';document.getElementById('riderPhone').value='';document.getElementById('riderPassword').value='';
+  loadRiders();
+ }catch(e){m.className='err';m.textContent='Create failed: '+e.message}
 }
 
 if(token())showApp();

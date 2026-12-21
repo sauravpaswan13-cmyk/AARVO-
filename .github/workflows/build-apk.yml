@@ -37,6 +37,7 @@ jobs:
         with:
           gradle-version: '9.7.1'
           validate-wrappers: false
+
       - name: Verify Android project
         run: test -f settings.gradle.kts && test -f app/build.gradle.kts
 

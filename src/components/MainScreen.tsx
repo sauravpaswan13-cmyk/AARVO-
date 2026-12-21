@@ -96,12 +96,16 @@ import {
   loadRecentlyViewedIds,
   saveRecentlyViewedIds,
   getRealDiscountPercent,
+  isMerchandisingSectionActive,
+  selectCardEntries,
   selectStillLookingEntries,
   selectBrandsInSpotlight,
   selectTopValueDeals,
   selectSuggestedForYou,
   selectMoreProducts,
+  getCategorySectionId,
 } from '../utils/homeMerchandising';
+import CategoryHomeShelf from './CategoryHomeShelf';
 
 interface MainScreenProps {
   onLogout?: () => void;
@@ -343,6 +347,38 @@ export const MainScreen: React.FC<MainScreenProps> = ({
   const [merchandisingConfig, setMerchandisingConfig] = useState<HomeMerchandisingSectionConfig[]>(() =>
     loadMerchandisingConfig()
   );
+  // Collapsing sticky header state (Flipkart-style: hides logo + delivery bar on scroll)
+  const [isHeaderCompact, setIsHeaderCompact] = useState<boolean>(false);
+  // Live countdown ticker for Admin-scheduled Clearance Offer timer (only displays when Admin sets scheduleEndsAt)
+  const [countdownNow, setCountdownNow] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    let rafId: number | null = null;
+    const handleScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        const y = window.scrollY || document.documentElement.scrollTop || 0;
+        setIsHeaderCompact((prev) => {
+          if (!prev && y > 44) return true;
+          if (prev && y < 16) return false;
+          return prev;
+        });
+        rafId = null;
+      });
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'home') return;
+    const id = window.setInterval(() => setCountdownNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [activeTab]);
 
   const openProductDetail = useCallback((product: Product) => {
     setRecentlyViewedIds((prev) => {
@@ -1431,16 +1467,31 @@ export const MainScreen: React.FC<MainScreenProps> = ({
     const pCat = (productCat || '').toLowerCase();
     const sCat = selectedCat.toLowerCase();
     if (sCat.includes('home')) {
-      return pCat.includes('home') || pCat.includes('kitchen') || pCat.includes('living');
+      return pCat.includes('home') || pCat.includes('kitchen') || pCat.includes('living') || pCat.includes('decor');
     }
     if (sCat.includes('beauty')) {
-      return pCat.includes('beauty') || pCat.includes('personal') || pCat.includes('mouth');
+      return pCat.includes('beauty') || pCat.includes('personal') || pCat.includes('mouth') || pCat.includes('serum') || pCat.includes('skin') || pCat.includes('care');
     }
     if (sCat.includes('sports') || sCat.includes('footwear')) {
-      return pCat.includes('sport') || pCat.includes('footwear');
+      return pCat.includes('sport') || pCat.includes('footwear') || pCat.includes('shoe') || pCat.includes('sneaker') || pCat.includes('runner');
     }
     if (sCat.includes('toys')) {
       return pCat.includes('toy') || pCat.includes('baby') || pCat.includes('kid');
+    }
+    if (sCat.includes('grocery')) {
+      return pCat.includes('grocery') || pCat.includes('food') || pCat.includes('snack') || pCat.includes('organic') || pCat.includes('almond') || pCat.includes('mouth');
+    }
+    if (sCat.includes('mobile')) {
+      return pCat.includes('mobile') || pCat.includes('phone') || pCat.includes('smartphone');
+    }
+    if (sCat.includes('electron')) {
+      return pCat.includes('electron') || pCat.includes('audio') || pCat.includes('headphone') || pCat.includes('earbud') || pCat.includes('watch') || pCat.includes('laptop') || pCat.includes('gadget');
+    }
+    if (sCat.includes('fashion')) {
+      return pCat.includes('fashion') || pCat.includes('apparel') || pCat.includes('kurta') || pCat.includes('dress') || pCat.includes('shirt') || pCat.includes('bag') || pCat.includes('jewel') || pCat.includes('earring') || pCat.includes('access');
+    }
+    if (sCat.includes('appliance')) {
+      return pCat.includes('appliance') || pCat.includes('fryer') || pCat.includes('mixer') || pCat.includes('blender') || pCat.includes('iron');
     }
     return pCat.startsWith(sCat.slice(0, 4)) || pCat.includes(sCat);
   }, []);
@@ -1565,7 +1616,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
   const brandsSpotlightConfig = useMemo(
     () =>
       merchandisingConfig.find((s) => s.id === 'brands_spotlight') ||
-      DEFAULT_MERCHANDISING_CONFIG[1],
+      DEFAULT_MERCHANDISING_CONFIG.find((s) => s.id === 'brands_spotlight')!,
     [merchandisingConfig]
   );
 
@@ -1573,16 +1624,94 @@ export const MainScreen: React.FC<MainScreenProps> = ({
     () =>
       selectBrandsInSpotlight(
         homeFeedProducts.length > 0 ? homeFeedProducts : allProducts,
-        brandsSpotlightConfig.maxItems,
-        brandsSpotlightConfig.pinnedProductIds
+        Math.min(3, brandsSpotlightConfig.maxItems || 3),
+        brandsSpotlightConfig.pinnedProductIds,
+        brandsSpotlightConfig.itemOverrides || {},
+        false
       ),
     [homeFeedProducts, allProducts, brandsSpotlightConfig]
+  );
+
+  const dealsAccessoriesConfig = useMemo(
+    () =>
+      merchandisingConfig.find((s) => s.id === 'deals_accessories') ||
+      DEFAULT_MERCHANDISING_CONFIG.find((s) => s.id === 'deals_accessories')!,
+    [merchandisingConfig]
+  );
+
+  const dealsAccessoriesEntries = useMemo(
+    () =>
+      selectCardEntries(
+        homeFeedProducts.length > 0 ? homeFeedProducts : allProducts,
+        dealsAccessoriesConfig,
+        [],
+        'price',
+        false
+      ),
+    [homeFeedProducts, allProducts, dealsAccessoriesConfig]
+  );
+
+  const lastTimeSaleConfig = useMemo(
+    () =>
+      merchandisingConfig.find((s) => s.id === 'last_time_sale') ||
+      DEFAULT_MERCHANDISING_CONFIG.find((s) => s.id === 'last_time_sale')!,
+    [merchandisingConfig]
+  );
+
+  const lastTimeSaleEntries = useMemo(
+    () =>
+      selectCardEntries(
+        homeFeedProducts.length > 0 ? homeFeedProducts : allProducts,
+        lastTimeSaleConfig,
+        [],
+        'mixed',
+        false
+      ),
+    [homeFeedProducts, allProducts, lastTimeSaleConfig]
+  );
+
+  const interestingFindsConfig = useMemo(
+    () =>
+      merchandisingConfig.find((s) => s.id === 'interesting_finds') ||
+      DEFAULT_MERCHANDISING_CONFIG.find((s) => s.id === 'interesting_finds')!,
+    [merchandisingConfig]
+  );
+
+  const interestingFindsEntries = useMemo(
+    () =>
+      selectCardEntries(
+        homeFeedProducts.length > 0 ? homeFeedProducts : allProducts,
+        interestingFindsConfig,
+        [],
+        'discount',
+        false
+      ).slice(0, 2),
+    [homeFeedProducts, allProducts, interestingFindsConfig]
+  );
+
+  const saleAdGridConfig = useMemo(
+    () =>
+      merchandisingConfig.find((s) => s.id === 'sale_ad_grid') ||
+      DEFAULT_MERCHANDISING_CONFIG.find((s) => s.id === 'sale_ad_grid')!,
+    [merchandisingConfig]
+  );
+
+  const saleAdGridEntries = useMemo(
+    () =>
+      selectCardEntries(
+        homeFeedProducts.length > 0 ? homeFeedProducts : allProducts,
+        saleAdGridConfig,
+        [],
+        'discount',
+        false
+      ).slice(0, 6),
+    [homeFeedProducts, allProducts, saleAdGridConfig]
   );
 
   const topValueDealsConfig = useMemo(
     () =>
       merchandisingConfig.find((s) => s.id === 'top_value_deals') ||
-      DEFAULT_MERCHANDISING_CONFIG[2],
+      DEFAULT_MERCHANDISING_CONFIG.find((s) => s.id === 'top_value_deals')!,
     [merchandisingConfig]
   );
 
@@ -1599,7 +1728,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
   const suggestedForYouConfig = useMemo(
     () =>
       merchandisingConfig.find((s) => s.id === 'suggested_for_you') ||
-      DEFAULT_MERCHANDISING_CONFIG[3],
+      DEFAULT_MERCHANDISING_CONFIG.find((s) => s.id === 'suggested_for_you')!,
     [merchandisingConfig]
   );
 
@@ -1619,7 +1748,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
   const moreProductsConfig = useMemo(
     () =>
       merchandisingConfig.find((s) => s.id === 'more_products') ||
-      DEFAULT_MERCHANDISING_CONFIG[4],
+      DEFAULT_MERCHANDISING_CONFIG.find((s) => s.id === 'more_products')!,
     [merchandisingConfig]
   );
 
@@ -1632,6 +1761,20 @@ export const MainScreen: React.FC<MainScreenProps> = ({
       ),
     [homeFeedProducts, moreProductsConfig]
   );
+
+  const formatCountdownText = (endIso?: string | null) => {
+    if (!endIso) return '';
+    const targetMs = new Date(endIso).getTime();
+    if (Number.isNaN(targetMs) || targetMs <= countdownNow) return '';
+    const diff = targetMs - countdownNow;
+    const totalSec = Math.floor(diff / 1000);
+    const d = Math.floor(totalSec / 86400);
+    const h = Math.floor((totalSec % 86400) / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${pad(d)}d : ${pad(h)}h : ${pad(m)}m : ${pad(s)}s`;
+  };
 
   if (isLoading) {
     return (
@@ -1895,9 +2038,9 @@ export const MainScreen: React.FC<MainScreenProps> = ({
             {/* ================================================================= */}
             {/* 1. TOP HEADER MATCHING LEFT PHONE MOCKUP (AARVO BRANDING & SEARCH)*/}
             {/* ================================================================= */}
-            <header className="bg-gradient-to-b from-[#FFE5CC] via-[#FFF4E8] to-white dark:from-[#26160C] dark:via-[#1B120E] dark:to-[#181311] text-slate-900 dark:text-white pt-[max(0.625rem,env(safe-area-inset-top))] pb-2 px-3.5 sticky top-0 z-30 border-b border-orange-100/80 dark:border-stone-800/80 shadow-xs">
-              {/* Top Row: Menu + Search Input + Cart */}
-              <div className="flex items-center gap-2 mb-2">
+            <header className="bg-gradient-to-b from-[#FFE5CC] via-[#FFF4E8] to-white dark:from-[#26160C] dark:via-[#1B120E] dark:to-[#181311] text-slate-900 dark:text-white pt-[max(0.5rem,env(safe-area-inset-top))] px-3.5 sticky top-0 z-30 border-b border-orange-100/90 dark:border-stone-800/80 shadow-xs transition-all duration-200">
+              {/* Row 1 (ALWAYS PINNED): Menu + Search Input + Pin + Cart */}
+              <div className="flex items-center gap-2 pb-1.5">
                 {/* Left: Hamburger Menu */}
                 <button
                   type="button"
@@ -1954,7 +2097,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                   </div>
                 </div>
 
-                {/* Flipkart-style Delivery Location Pin Button (replaces Moon theme toggle in header) */}
+                {/* Delivery Location Pin Button */}
                 <button
                   type="button"
                   onClick={() => {
@@ -1992,44 +2135,54 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                 </button>
               </div>
 
-              {/* Second Row: Centered AARVO Animated Logo */}
-              <div className="flex items-center justify-center py-0.5">
-                <AarvoAnimatedLogo
-                  size="md"
-                  onClick={() => switchTab('home')}
-                />
+              {/* Collapsible Rows (AARVO Logo + Deliver To Location) — Hide smoothly on scroll like Flipkart */}
+              <div
+                aria-hidden={isHeaderCompact}
+                className={`overflow-hidden transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                  isHeaderCompact
+                    ? 'max-h-0 opacity-0 -translate-y-2 pointer-events-none'
+                    : 'max-h-[96px] opacity-100 translate-y-0 pb-1.5'
+                }`}
+              >
+                {/* Second Row: Centered AARVO Animated Logo */}
+                <div className="flex items-center justify-center py-0.5">
+                  <AarvoAnimatedLogo
+                    size="md"
+                    onClick={() => switchTab('home')}
+                  />
+                </div>
+
+                {/* Delivery Location Bar */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.selection();
+                    setModalInitialEditingAddress(null);
+                    setIsAddressModalOpen(true);
+                  }}
+                  className="mt-1 w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/85 dark:bg-[#211A17] border border-orange-200/70 dark:border-stone-800 hover:border-[#FF5722]/60 transition-colors text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <MapPin className="w-3.5 h-3.5 text-[#FF5722] shrink-0" />
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
+                      Deliver to{' '}
+                      <strong className="font-bold text-slate-900 dark:text-white">
+                        {activeAddressObj
+                          ? `${activeAddressObj.fullName.split(' ')[0]} · ${activeAddressObj.city} - ${activeAddressObj.pincode}`
+                          : 'Select Location'}
+                      </strong>
+                    </span>
+                  </div>
+                  <span className="shrink-0 flex items-center gap-0.5 text-[10px] font-black text-[#FF5722]">
+                    <span>Change</span>
+                    <ChevronDown className="w-3 h-3" />
+                  </span>
+                </button>
               </div>
 
-              {/* Flipkart-style Active Delivery Location Bar */}
-              <button
-                type="button"
-                onClick={() => {
-                  haptics.selection();
-                  setModalInitialEditingAddress(null);
-                  setIsAddressModalOpen(true);
-                }}
-                className="mt-1 w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/80 dark:bg-[#211A17] border border-orange-200/70 dark:border-stone-800 hover:border-[#FF5722]/60 transition-colors text-left cursor-pointer"
-              >
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <MapPin className="w-3.5 h-3.5 text-[#FF5722] shrink-0" />
-                  <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
-                    Deliver to{' '}
-                    <strong className="font-bold text-slate-900 dark:text-white">
-                      {activeAddressObj
-                        ? `${activeAddressObj.fullName.split(' ')[0]} · ${activeAddressObj.city} - ${activeAddressObj.pincode}`
-                        : 'Select Location'}
-                    </strong>
-                  </span>
-                </div>
-                <span className="shrink-0 flex items-center gap-0.5 text-[10px] font-black text-[#FF5722]">
-                  <span>Change</span>
-                  <ChevronDown className="w-3 h-3" />
-                </span>
-              </button>
-
-              {/* Horizontal Scrollable Category Filter Bar */}
+              {/* Category Filter Pill Strip (No thin divider line, clean rounded pills matching AARVO design) */}
               <div
-                className="mt-1.5 -mx-3.5 px-3.5 overflow-x-auto no-scrollbar scroll-smooth flex items-center gap-1.5 py-0.5"
+                className="-mx-3.5 px-3.5 py-2 overflow-x-auto no-scrollbar scroll-smooth flex items-center gap-2 bg-transparent"
                 role="tablist"
                 aria-label="Filter products by department"
               >
@@ -2044,14 +2197,17 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                       onClick={() => {
                         haptics.selection();
                         setSelectedCategory(dept.id);
+                        if (activeTab !== 'home') {
+                          switchTab('home');
+                        }
                       }}
-                      className={`shrink-0 flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold transition-all duration-200 active:scale-95 cursor-pointer select-none ${
+                      className={`shrink-0 px-3.5 py-1.5 rounded-full border text-[12px] leading-none transition-all cursor-pointer select-none whitespace-nowrap active:scale-95 ${
                         isSelected
-                          ? 'bg-[#FF5722] text-white shadow-xs font-black'
-                          : 'bg-white/80 dark:bg-[#211A17] hover:bg-orange-50 dark:hover:bg-stone-800 text-slate-700 dark:text-slate-300 border border-orange-200/70 dark:border-stone-700/70'
+                          ? 'bg-[#FF5722] text-white border-[#FF5722] font-black shadow-xs'
+                          : 'bg-white/95 dark:bg-[#211A17] text-slate-700 dark:text-slate-200 border-orange-200/80 dark:border-stone-700/80 font-bold hover:border-[#FF5722]/60'
                       }`}
                     >
-                      <span className="whitespace-nowrap">{dept.label}</span>
+                      <span>{dept.label}</span>
                     </button>
                   );
                 })}
@@ -2073,8 +2229,8 @@ export const MainScreen: React.FC<MainScreenProps> = ({
           >
             {searchQuery.trim() !== '' ? (
               /* REAL-TIME LIVE SEARCH RESULTS VIEW */
-              <section className="p-3 animate-in fade-in duration-200">
-                <div className="flex items-center justify-between mb-3 bg-[#FFF4E8] dark:bg-[#211A17] p-3 rounded-2xl border border-orange-200/70 dark:border-stone-800 shadow-2xs">
+              <section className="px-2 py-1.5 animate-in fade-in duration-200">
+                <div className="flex items-center justify-between mb-2 bg-[#FFF4E8] dark:bg-[#211A17] p-2.5 rounded-2xl border border-orange-200/70 dark:border-stone-800 shadow-2xs">
                   <div className="min-w-0 pr-2">
                     <div className="flex items-center gap-1.5">
                       <Search className="w-4 h-4 text-[#FF5722] dark:text-[#FF8A65] shrink-0" />
@@ -2100,8 +2256,8 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                 </div>
 
                 {/* Horizontal row of clickable category chips to further refine search results */}
-                <div className="mb-3.5">
-                  <div className="flex items-center justify-between mb-2 px-0.5">
+                <div className="mb-2">
+                  <div className="flex items-center justify-between mb-1.5 px-0.5">
                     <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
                       <span>Refine by Category</span>
                       {selectedCategory !== 'All' && (
@@ -2126,7 +2282,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                   </div>
 
                   <div
-                    className="-mx-3 px-3 overflow-x-auto no-scrollbar scroll-smooth flex items-center gap-2 py-1"
+                    className="-mx-2 px-2 overflow-x-auto no-scrollbar scroll-smooth flex items-center gap-1.5 py-0.5"
                     role="tablist"
                     aria-label="Filter search results by category"
                   >
@@ -2170,7 +2326,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                 </div>
 
                 {/* Sort Selector Row */}
-                <div className="mb-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" role="group" aria-label="Sort search results">
+                <div className="mb-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" role="group" aria-label="Sort search results">
                   <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0 mr-1">
                     Sort:
                   </span>
@@ -2197,7 +2353,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                 </div>
 
                 {/* Price Range Filter Selector Row */}
-                <div className="mb-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" role="group" aria-label="Filter search results by price range">
+                <div className="mb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" role="group" aria-label="Filter search results by price range">
                   <button
                     type="button"
                     onClick={openPriceFilterModal}
@@ -2234,6 +2390,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                   <ProductGridSkeleton
                     count={4}
                     variant="compact"
+                    gapClass="gap-1.5"
                     label="Loading search results"
                   />
                 ) : filteredProducts.length > 0 ? (
@@ -2243,18 +2400,18 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                     resetKey={`search:${searchQuery}:${selectedCategory}:${sortBy}:${minPriceFilter ?? ''}:${maxPriceFilter ?? ''}`}
                     initialCount={8}
                     batchSize={8}
-                    columnsClassName="grid grid-cols-2 gap-3"
+                    columnsClassName="grid grid-cols-2 gap-1.5"
                     skeletonVariant="compact"
-                    skeletonGapClass="gap-3"
+                    skeletonGapClass="gap-1.5"
                     renderItem={(product, idx) => (
                       <div
                         onClick={() => {
                           haptics.light();
                           openProductDetail(product);
                         }}
-                        className="h-full bg-white dark:bg-[#211A17] rounded-2xl p-2.5 border border-orange-100/80 dark:border-stone-800/80 shadow-xs flex flex-col justify-between hover:shadow-md transition-all group cursor-pointer"
+                        className="flex flex-col group cursor-pointer active:scale-[0.985] transition-transform"
                       >
-                        <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-slate-50 dark:bg-slate-900 mb-2">
+                        <div className="relative aspect-[4/5] w-full rounded-xl overflow-hidden bg-[#F5F5F6] dark:bg-stone-900">
                           <LazyProductImage
                             src={product.image}
                             alt={product.name}
@@ -2262,8 +2419,8 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                             fallbackSrc={prodWhiteSneakersImg}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
-                          {product.originalPrice > product.price && (
-                            <span className="absolute top-1.5 left-1.5 bg-emerald-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md shadow-xs">
+                          {product.originalPrice > product.price && product.discount && (
+                            <span className="absolute top-1.5 left-1.5 bg-[#E53935] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-md shadow-xs leading-none">
                               {product.discount}
                             </span>
                           )}
@@ -2276,10 +2433,10 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                             }}
                             aria-label={wishlist.includes(product.id) ? 'Remove from Wishlist' : 'Add to Wishlist'}
                             title={wishlist.includes(product.id) ? 'Remove from Wishlist' : 'Add to Wishlist'}
-                            className={`absolute top-1.5 right-1.5 w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200 active:scale-75 shadow-xs z-10 cursor-pointer ${
+                            className={`absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center transition-all duration-200 active:scale-75 shadow-2xs z-10 cursor-pointer ${
                               wishlist.includes(product.id)
                                 ? 'bg-rose-50 dark:bg-rose-950/90 text-rose-500 scale-105'
-                                : 'bg-white/85 dark:bg-slate-900/85 backdrop-blur-xs text-slate-400 dark:text-slate-300 hover:text-rose-500 hover:bg-white dark:hover:bg-slate-800'
+                                : 'bg-white/85 dark:bg-stone-900/85 backdrop-blur-xs text-slate-400 dark:text-slate-300 hover:text-rose-500'
                             }`}
                           >
                             <Heart
@@ -2290,46 +2447,34 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                               }`}
                             />
                           </button>
+
+                          {product.reviewsCount > 0 && (
+                            <span className="absolute bottom-1.5 left-1.5 bg-white/95 dark:bg-stone-900/95 text-slate-900 dark:text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md shadow-xs flex items-center gap-0.5 leading-none">
+                              <span>{product.rating.toFixed(1)}</span>
+                              <Star className="w-2.5 h-2.5 fill-emerald-600 text-emerald-600" />
+                              <span className="text-slate-500 dark:text-slate-400 font-medium">
+                                ({product.reviewsCount.toLocaleString('en-IN')})
+                              </span>
+                            </span>
+                          )}
                         </div>
 
-                        <div>
-                          <div className="flex items-center gap-1 mb-1">
-                            <span className="flex items-center gap-0.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 text-[10px] font-bold px-1.5 py-0.5 rounded">
-                              <span>{product.rating}</span>
-                              <Star className="w-2.5 h-2.5 fill-current text-emerald-600 dark:text-emerald-400" />
-                            </span>
-                            <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                              ({product.reviewsCount})
-                            </span>
-                          </div>
-
-                          <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100 line-clamp-2 leading-tight">
+                        <div className="pt-1.5 px-0.5 pb-1">
+                          <h4 className="text-[12px] font-medium text-slate-800 dark:text-slate-100 truncate leading-snug">
                             {product.name}
                           </h4>
 
-                          <div className="flex items-baseline gap-1.5 mt-1.5">
-                            <span className="text-sm font-black text-slate-900 dark:text-white">
-                              ₹{product.price.toLocaleString('en-IN')}
-                            </span>
+                          <div className="flex items-baseline gap-1.5 mt-0.5 flex-wrap leading-tight">
                             {product.originalPrice > product.price && (
-                              <span className="text-[10px] text-slate-400 dark:text-slate-500 line-through">
+                              <span className="text-[11px] text-slate-400 dark:text-slate-500 line-through">
                                 ₹{product.originalPrice.toLocaleString('en-IN')}
                               </span>
                             )}
+                            <span className="text-[13px] font-black text-slate-950 dark:text-white">
+                              ₹{product.price.toLocaleString('en-IN')}
+                            </span>
                           </div>
                         </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            addToCart(product);
-                          }}
-                          className="mt-2.5 w-full py-1.5 bg-[#FF5722] hover:bg-[#E64A19] text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-xs cursor-pointer"
-                        >
-                          <ShoppingCart className="w-3.5 h-3.5" />
-                          <span>Add to Cart</span>
-                        </button>
                       </div>
                     )}
                   />
@@ -2412,17 +2557,42 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                   </div>
                 )}
               </section>
+            ) : selectedCategory !== 'All' ? (
+              (() => {
+                const activeDept = departmentFilters.find((d) => d.id === selectedCategory);
+                const catSectionId = getCategorySectionId(selectedCategory);
+                const catMerchConfig = catSectionId
+                  ? merchandisingConfig.find((s) => s.id === catSectionId) || null
+                  : null;
+                const categoryProducts = allProducts.filter((p) =>
+                  matchesCategory(p.category, selectedCategory)
+                );
+                return (
+                  <CategoryHomeShelf
+                    categoryId={selectedCategory}
+                    categoryLabel={activeDept?.label || selectedCategory}
+                    products={categoryProducts}
+                    merchConfig={catMerchConfig}
+                    nowMs={countdownNow}
+                    wishlistIds={wishlist}
+                    onSelectProduct={openProductDetail}
+                    onAddToCart={(product) => addToCart(product, 1)}
+                    onToggleWishlist={(product) => toggleWishlist(product.id, product.name)}
+                    onBackToAll={() => setSelectedCategory('All')}
+                  />
+                );
+              })()
             ) : (
               <>
             {/* ================================================================= */}
             {/* 1. HERO BANNER CAROUSEL                                           */}
             {/* ================================================================= */}
-            <section className="px-3.5 pt-2.5 pb-1.5">
+            <section className="px-2 pt-1.5 pb-1">
               {(() => {
                 const activeSlide = slides[currentSlide] || slides[0];
                 return (
                   <div className={`relative h-[148px] sm:h-[164px] w-full rounded-2xl overflow-hidden shadow-md bg-gradient-to-r ${activeSlide.bgGradient} flex items-center justify-between px-4 py-3 sm:px-5 text-white transition-all duration-300`}>
-                    <div className="max-w-[56%] z-10 flex flex-col justify-center pb-2">
+                    <div className="max-w-[56%] z-10 flex flex-col justify-center pb-3">
                       <h2 className="text-lg sm:text-xl font-black font-display tracking-tight text-white leading-tight">
                         {activeSlide.titlePrimary}
                       </h2>
@@ -2440,7 +2610,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                         onClick={() => {
                           if (activeSlide.id === 3) {
                             setSelectedCategory('Electronics');
-                            switchTab('categories');
+                            switchTab('home');
                           } else {
                             switchTab('categories');
                           }
@@ -2463,16 +2633,18 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                       </div>
                     )}
 
-                    {/* Clickable Pagination Dots */}
-                    <div className="absolute bottom-2 left-0 right-0 flex items-center justify-center gap-1.5 z-10">
+                    {/* Slider Dots INSIDE Bottom-Center of Hero Banner */}
+                    <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5">
                       {slides.map((s, idx) => (
                         <button
                           key={s.id}
                           type="button"
                           aria-label={`Slide ${idx + 1}`}
                           onClick={() => setCurrentSlide(idx)}
-                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                            currentSlide === idx ? 'w-3.5 bg-[#FFD700]' : 'w-1.5 bg-white/60 hover:bg-white/90'
+                          className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                            currentSlide === idx
+                              ? 'w-5 bg-[#FFD700] shadow-xs'
+                              : 'w-2 bg-white/55 hover:bg-white/85'
                           }`}
                         />
                       ))}
@@ -2485,8 +2657,8 @@ export const MainScreen: React.FC<MainScreenProps> = ({
             {/* ================================================================= */}
             {/* 1B. STILL LOOKING FOR THESE? (Periwinkle Lavender Frost Zone)     */}
             {/* ================================================================= */}
-            {stillLookingConfig.enabled && !isProductsLoading && stillLookingEntries.length > 0 && (
-              <section className="px-3.5 py-1.5">
+            {isMerchandisingSectionActive(stillLookingConfig, countdownNow) && !isProductsLoading && stillLookingEntries.length > 0 && (
+              <section className="px-2 py-1">
                 <div className="relative overflow-hidden rounded-2xl p-3 bg-gradient-to-br from-[#E9F0FF] via-[#F3E9FF] to-[#FFF2EA] dark:from-[#1D1A2B] dark:via-[#241B29] dark:to-[#1C1613] border border-indigo-200/75 dark:border-indigo-900/40 shadow-sm">
                   <div className="pointer-events-none absolute -top-10 -right-10 w-28 h-28 rounded-full bg-indigo-300/20 dark:bg-indigo-500/10 blur-xl" />
                   <div className="relative flex items-start justify-between gap-2 mb-2.5">
@@ -2551,7 +2723,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
             {/* ================================================================= */}
             {/* 2. SHOP BY CATEGORY SECTION                                       */}
             {/* ================================================================= */}
-            <section className="px-3.5 py-2">
+            <section className="px-2 py-1">
               <div className="flex items-center justify-between mb-2.5">
                 <div className="flex items-center gap-2">
                   <LayoutGrid className="w-4 h-4 text-[#FF5722]" />
@@ -2633,7 +2805,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
             {/* ================================================================= */}
             {/* 3. WARM GOLDEN PROMO BANNER: "Great Deals On Top Brands"          */}
             {/* ================================================================= */}
-            <section className="px-3.5 py-1.5">
+            <section className="px-2 py-1">
               <div className="relative h-[114px] sm:h-[124px] w-full rounded-2xl overflow-hidden shadow-sm bg-gradient-to-r from-[#FDE047] via-[#FBBF24] to-[#F59E0B] px-4 py-3 flex items-center justify-between">
                 <div className="max-w-[56%] z-10">
                   <h3 className="text-base sm:text-lg font-black font-display tracking-tight text-slate-950 leading-tight">
@@ -2665,11 +2837,11 @@ export const MainScreen: React.FC<MainScreenProps> = ({
             </section>
 
             {/* ================================================================= */}
-            {/* 4. TOP DEALS (2-COLUMN CARDS MATCHING LEFT PHONE MOCKUP)          */}
+            {/* 4. TOP DEALS (FLIPKART CARD MODEL + YOUTUBE SHORTS 6PX GRID GAP)  */}
             {/* ================================================================= */}
-            <section className="px-3.5 py-2">
+            <section className="px-2 py-1">
               {/* Header Row */}
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center justify-between mb-1.5">
                 <div className="flex items-center gap-1.5">
                   <span className="text-base">🔥</span>
                   <h3 className="font-display font-black text-sm text-slate-900 dark:text-white">
@@ -2701,7 +2873,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
               </div>
 
               {/* Inline Price Range Filter Presets on Home */}
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-1" role="group" aria-label="Home price range filter">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 mb-1" role="group" aria-label="Home price range filter">
                 {PRICE_FILTER_PRESETS.map((preset) => {
                   const active =
                     minPriceFilter === preset.min && maxPriceFilter === preset.max;
@@ -2726,7 +2898,8 @@ export const MainScreen: React.FC<MainScreenProps> = ({
               {isProductsLoading ? (
                 <ProductGridSkeleton
                   count={2}
-                  variant="detailed"
+                  variant="compact"
+                  gapClass="gap-1.5"
                   label="Loading top deals"
                 />
               ) : homeFeedProducts.length === 0 ? (
@@ -2743,7 +2916,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-1.5">
                   {homeFeedProducts.slice(0, 2).map((product, idx) => (
                     <div
                       key={product.id}
@@ -2751,21 +2924,20 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                         haptics.light();
                         openProductDetail(product);
                       }}
-                      className="bg-white dark:bg-[#211A17] rounded-2xl p-2.5 border border-orange-100/80 dark:border-stone-800 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer"
+                      className="flex flex-col group cursor-pointer active:scale-[0.985] transition-transform"
                     >
-                      <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-[#FFF9F2] dark:bg-stone-900 mb-2">
+                      <div className="relative aspect-[4/5] w-full rounded-xl overflow-hidden bg-[#F5F5F6] dark:bg-stone-900">
                         <LazyProductImage
                           src={product.image}
                           alt={product.name}
                           eager={idx < 2}
                           fallbackSrc={prodWhiteSneakersImg}
-                          className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-300"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
-                        {/* Green Rating Badge only if product has genuine reviews */}
-                        {product.reviewsCount > 0 && (
-                          <span className="absolute bottom-1.5 left-1.5 bg-emerald-600 text-white text-[10px] font-black px-1.5 py-0.2 rounded flex items-center gap-0.5 shadow-xs">
-                            <span>★</span>
-                            <span>{product.rating.toFixed(1)}</span>
+
+                        {product.originalPrice > product.price && product.discount && (
+                          <span className="absolute top-1.5 left-1.5 bg-[#E53935] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-md shadow-xs leading-none">
+                            {product.discount}
                           </span>
                         )}
 
@@ -2787,45 +2959,34 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                             }`}
                           />
                         </button>
+
+                        {/* Rating Pill only if product has genuine reviews */}
+                        {product.reviewsCount > 0 && (
+                          <span className="absolute bottom-1.5 left-1.5 bg-white/95 dark:bg-stone-900/95 text-slate-900 dark:text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md shadow-xs flex items-center gap-0.5 leading-none">
+                            <span>{product.rating.toFixed(1)}</span>
+                            <Star className="w-2.5 h-2.5 fill-emerald-600 text-emerald-600" />
+                            <span className="text-slate-500 dark:text-slate-400 font-medium">
+                              ({product.reviewsCount.toLocaleString('en-IN')})
+                            </span>
+                          </span>
+                        )}
                       </div>
 
-                      <div>
-                        <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100 line-clamp-2 leading-tight">
+                      <div className="pt-1.5 px-0.5 pb-1">
+                        <h4 className="text-[12px] font-medium text-slate-800 dark:text-slate-100 truncate leading-snug">
                           {product.name}
                         </h4>
 
-                        <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                          <span className="text-sm font-black text-slate-900 dark:text-white">
-                            ₹{product.price.toLocaleString('en-IN')}
-                          </span>
+                        <div className="flex items-baseline gap-1.5 mt-0.5 flex-wrap leading-tight">
                           {product.originalPrice > product.price && (
                             <span className="text-[11px] text-slate-400 line-through">
                               ₹{product.originalPrice.toLocaleString('en-IN')}
                             </span>
                           )}
-                          {product.discount && (
-                            <span className="text-[10px] font-black text-red-600 bg-red-50 dark:bg-red-950/60 px-1 py-0.2 rounded">
-                              {product.discount}
-                            </span>
-                          )}
+                          <span className="text-[13px] font-black text-slate-950 dark:text-white">
+                            ₹{product.price.toLocaleString('en-IN')}
+                          </span>
                         </div>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-2 mt-1 border-t border-orange-100/70 dark:border-stone-800/80">
-                        <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">
-                          {product.codAvailable === false ? 'Online Pay' : 'COD Eligible'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            addToCart(product);
-                          }}
-                          className="p-1.5 rounded-lg bg-orange-50 dark:bg-stone-800 hover:bg-[#FF5722] text-[#FF5722] hover:text-white transition-colors cursor-pointer"
-                          title="Add to Cart"
-                        >
-                          <ShoppingCart className="w-3.5 h-3.5" />
-                        </button>
                       </div>
                     </div>
                   ))}
@@ -2837,32 +2998,205 @@ export const MainScreen: React.FC<MainScreenProps> = ({
             {/* DYNAMIC ADMIN-MANAGED MERCHANDISING ZONES (DISTINCT BACKGROUNDS)  */}
             {/* ================================================================= */}
             {merchandisingConfig
-              .filter((sec) => sec.id !== 'still_looking' && sec.enabled)
+              .filter((sec) => sec.id !== 'still_looking' && isMerchandisingSectionActive(sec, countdownNow))
               .map((sec) => {
-                if (sec.id === 'brands_spotlight' && !isProductsLoading && brandsSpotlightEntries.length > 0) {
+                // 1) REFERENCE: DEALS ON ACCESSORIES (Horizontal 3-up cards with crimson ribbon)
+                if (sec.id === 'deals_accessories' && !isProductsLoading && dealsAccessoriesEntries.length > 0) {
                   return (
-                    <section key={sec.id} className="px-3.5 py-2">
-                      <div className="relative overflow-hidden rounded-2xl p-3 bg-gradient-to-b from-[#FFFDF9] via-[#FFF1F5]/85 to-[#FFF6EC] dark:from-[#211A17] dark:via-[#27181E] dark:to-[#1B1512] border border-rose-200/75 dark:border-rose-900/35 shadow-sm">
-                        <div className="mb-2.5">
-                          <div className="flex items-center gap-1.5">
-                            <h3 className="font-display font-black text-sm text-slate-900 dark:text-white leading-tight truncate">
-                              {sec.title}
+                    <section key={sec.id} className="px-2 py-1.5">
+                      <div className="mb-2 px-0.5">
+                        <h3 className="font-display font-black text-[15px] text-slate-950 dark:text-white leading-tight">
+                          {sec.title}
+                        </h3>
+                        {sec.subtitle && (
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                            {sec.subtitle}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 snap-x snap-mandatory">
+                        {dealsAccessoriesEntries.map((entry) => (
+                          <button
+                            key={`deals-acc-${entry.product.id}`}
+                            type="button"
+                            onClick={() => {
+                              haptics.light();
+                              openProductDetail(entry.product);
+                            }}
+                            className="w-[31.5%] shrink-0 snap-start flex flex-col text-center group cursor-pointer active:scale-[0.98] transition-transform"
+                          >
+                            <div className="relative aspect-[4/5] w-full rounded-xl overflow-hidden bg-[#F5F5F6] dark:bg-stone-900">
+                              <LazyProductImage
+                                src={entry.product.image}
+                                alt={entry.product.name}
+                                fallbackSrc={prodWhiteSneakersImg}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              />
+                              {entry.isAd && (
+                                <span className="absolute top-1.5 right-1.5 bg-slate-900/55 text-white text-[8px] font-bold px-1 py-0.5 rounded leading-none">
+                                  AD
+                                </span>
+                              )}
+                              <div className="absolute inset-x-0 bottom-0 bg-[#DC2626] text-white text-[10px] font-extrabold py-1 px-1 truncate">
+                                {entry.ribbonText}
+                              </div>
+                            </div>
+                            <span className="mt-1 text-[11px] font-medium text-slate-800 dark:text-slate-200 truncate w-full px-0.5">
+                              {entry.caption}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                }
+
+                // 2) ADMIN-PUBLISHED: LAST TIME ON SALE (Royal blue card; badge & timer only when Admin sets them)
+                if (sec.id === 'last_time_sale' && !isProductsLoading && lastTimeSaleEntries.length > 0) {
+                  const countdownText = formatCountdownText(sec.scheduleEndsAt);
+                  const saleTag = (sec.bannerSubtitle || sec.badgeText || '').trim();
+                  return (
+                    <section key={sec.id} className="px-2 py-1.5">
+                      <div className="relative overflow-hidden rounded-2xl p-3 bg-gradient-to-br from-[#1D4ED8] via-[#1E40AF] to-[#0B3B8F] text-white shadow-sm">
+                        <div className="relative flex items-start justify-between gap-2 mb-2.5">
+                          <div className="min-w-0">
+                            <h3 className="font-display font-black text-base text-white leading-tight">
+                              {sec.bannerTitle || sec.title}
                             </h3>
-                            {sec.badgeText && (
-                              <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-rose-600 text-white shrink-0">
-                                {sec.badgeText}
-                              </span>
+                            {countdownText && (
+                              <div className="mt-1.5 inline-flex items-center px-2.5 py-1 rounded-lg bg-white text-slate-950 font-mono text-[11px] font-black tabular-nums shadow-xs">
+                                {countdownText}
+                              </div>
                             )}
                           </div>
+                          {saleTag && (
+                            <div className="text-right shrink-0">
+                              <span className="inline-block px-2 py-0.5 rounded bg-[#FACC15] text-slate-950 text-[9px] font-black tracking-wide leading-tight">
+                                {saleTag}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5 snap-x snap-mandatory">
+                          {lastTimeSaleEntries.map((entry) => (
+                            <button
+                              key={`clearance-${entry.product.id}`}
+                              type="button"
+                              onClick={() => {
+                                haptics.light();
+                                openProductDetail(entry.product);
+                              }}
+                              className="w-[36%] shrink-0 snap-start flex flex-col text-center group cursor-pointer active:scale-[0.98] transition-transform"
+                            >
+                              <div className="relative aspect-[4/5] w-full rounded-xl overflow-hidden bg-white">
+                                <LazyProductImage
+                                  src={entry.product.image}
+                                  alt={entry.product.name}
+                                  fallbackSrc={prodWhiteSneakersImg}
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                />
+                                {entry.brandLabel && (
+                                  <div className="absolute inset-x-1.5 bottom-7 bg-white/95 text-slate-900 text-[9px] font-black py-0.5 px-1 rounded truncate shadow-2xs">
+                                    {entry.brandLabel}
+                                  </div>
+                                )}
+                                <div className="absolute inset-x-0 bottom-0 bg-[#FACC15] text-slate-950 text-[10px] font-black py-1 px-1 truncate">
+                                  {entry.ribbonText}
+                                </div>
+                              </div>
+                              <span className="mt-1 text-[11px] font-semibold text-white/95 truncate w-full px-0.5">
+                                {entry.caption}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </section>
+                  );
+                }
+
+                // 3) ADMIN-PUBLISHED: BRANDS IN SPOTLIGHT (Wide Banner only if Admin saved a real bannerImageUrl; AD badge only when explicitly enabled)
+                if (
+                  sec.id === 'brands_spotlight' &&
+                  !isProductsLoading &&
+                  (brandsSpotlightEntries.length > 0 || Boolean(sec.bannerImageUrl?.trim()))
+                ) {
+                  const bannerImg = sec.bannerImageUrl?.trim() || '';
+                  return (
+                    <section key={sec.id} className="px-2 py-1.5 space-y-2.5">
+                      <div className="flex items-center justify-between px-0.5">
+                        <div>
+                          <h3 className="font-display font-black text-[15px] text-slate-950 dark:text-white leading-tight">
+                            {sec.title}
+                          </h3>
                           {sec.subtitle && (
                             <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                               {sec.subtitle}
                             </p>
                           )}
                         </div>
+                      </div>
 
-                        <div className="grid grid-cols-3 gap-2">
-                          {brandsSpotlightEntries.map(({ product, headline, caption, isAdminCurated }) => (
+                      {/* Featured Wide Banner — ONLY renders when Admin publishes a real Banner Image URL */}
+                      {bannerImg && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            haptics.light();
+                            if (brandsSpotlightEntries[0]) {
+                              openProductDetail(brandsSpotlightEntries[0].product);
+                            } else {
+                              switchTab('categories');
+                            }
+                          }}
+                          className="relative w-full h-[176px] rounded-2xl overflow-hidden shadow-sm text-left group cursor-pointer active:scale-[0.99] transition-transform block"
+                        >
+                          <img
+                            src={bannerImg}
+                            alt={sec.bannerTitle || sec.title}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/35 to-transparent" />
+                          {sec.showAdBadge && (
+                            <span className="absolute top-2.5 right-2.5 bg-slate-900/60 text-white text-[9px] font-bold px-1.5 py-0.5 rounded leading-none">
+                              AD
+                            </span>
+                          )}
+                          {(sec.bannerTitle || sec.bannerSubtitle) && (
+                            <div className="absolute left-3.5 top-4 max-w-[64%]">
+                              {sec.bannerTitle && (
+                                <span className="inline-block text-white font-display font-black text-[15px] leading-snug">
+                                  {sec.bannerTitle}
+                                </span>
+                              )}
+                              {sec.bannerSubtitle && (
+                                <span className="block mt-1 text-white/90 text-[11px] font-medium">
+                                  {sec.bannerSubtitle}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          {sec.bannerCtaText && (
+                            <div
+                              className="absolute inset-x-0 bottom-0 px-3.5 py-2 flex items-center justify-between text-white font-black text-xs"
+                              style={{
+                                background: 'linear-gradient(135deg, #DC2626 25%, #B91C1C 25%, #B91C1C 50%, #DC2626 50%, #DC2626 75%, #B91C1C 75%)',
+                                backgroundSize: '20px 20px',
+                              }}
+                            >
+                              <span>{sec.bannerCtaText}</span>
+                              <ArrowRight className="w-4 h-4" />
+                            </div>
+                          )}
+                        </button>
+                      )}
+
+                      {/* 3-Column Compact Brands Row */}
+                      {brandsSpotlightEntries.length > 0 && (
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {brandsSpotlightEntries.map(({ product, headline, caption, isAd }) => (
                             <button
                               key={`brand-spot-${product.id}`}
                               type="button"
@@ -2870,32 +3204,134 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                                 haptics.light();
                                 openProductDetail(product);
                               }}
-                              className="bg-white/95 dark:bg-[#211A17] rounded-xl p-1.5 border border-rose-100/80 dark:border-stone-800 shadow-2xs hover:shadow-md active:scale-[0.98] transition-all text-center flex flex-col justify-between group cursor-pointer"
+                              className="flex flex-col text-center group cursor-pointer active:scale-[0.98] transition-transform"
                             >
-                              <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-gradient-to-br from-[#FFF9F5] to-[#FFEFF4] dark:from-stone-900 dark:to-[#241A1E] mb-1.5">
+                              <div className="relative aspect-[4/5] w-full rounded-xl overflow-hidden bg-[#F5F5F6] dark:bg-stone-900">
                                 <LazyProductImage
                                   src={product.image}
                                   alt={product.name}
                                   fallbackSrc={prodWhiteSneakersImg}
-                                  className="w-full h-full object-contain p-1.5 group-hover:scale-105 transition-transform duration-300"
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                 />
-                                {isAdminCurated && (
-                                  <span className="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-amber-500 text-slate-950 text-[8px] font-black">
-                                    Featured
+                                {isAd && (
+                                  <span className="absolute top-1.5 right-1.5 bg-slate-900/55 text-white text-[8px] font-bold px-1 py-0.5 rounded leading-none">
+                                    AD
                                   </span>
                                 )}
-                              </div>
-                                <div className="px-0.5">
-                                  <p className="text-[11px] font-black text-slate-900 dark:text-white leading-tight truncate">
-                                    {headline}
-                                  </p>
-                                  <p className="text-[9px] font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                                    {caption}
-                                  </p>
+                                <div className="absolute inset-x-0 bottom-0 bg-[#DC2626] text-white text-[10px] font-extrabold py-1 px-1 truncate">
+                                  {headline}
                                 </div>
-                              </button>
-                            ))}
-                          </div>
+                              </div>
+                              <span className="mt-1 text-[10px] font-medium text-slate-700 dark:text-slate-300 truncate w-full px-0.5">
+                                {caption}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  );
+                }
+
+                // 4) ADMIN-PUBLISHED: INTERESTING FINDS (Festive crimson 2-column frame)
+                if (sec.id === 'interesting_finds' && !isProductsLoading && interestingFindsEntries.length > 0) {
+                  return (
+                    <section key={sec.id} className="px-2 py-1.5">
+                      <div className="rounded-2xl p-2.5 bg-gradient-to-br from-[#DC2626] via-[#E11D48] to-[#B91C1C] shadow-sm">
+                        <div className="flex items-center justify-between mb-2 px-0.5">
+                          <h3 className="font-display font-black text-base text-white leading-tight">
+                            {sec.bannerTitle || sec.title}
+                          </h3>
+                          <Sparkles className="w-4 h-4 text-[#FDE047] shrink-0" />
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {interestingFindsEntries.map((entry) => (
+                            <button
+                              key={`finds-${entry.product.id}`}
+                              type="button"
+                              onClick={() => {
+                                haptics.light();
+                                openProductDetail(entry.product);
+                              }}
+                              className="bg-white dark:bg-[#211A17] rounded-xl overflow-hidden text-left group cursor-pointer active:scale-[0.985] transition-transform flex flex-col"
+                            >
+                              <div className="relative aspect-square w-full bg-[#F5F5F6] dark:bg-stone-900 overflow-hidden">
+                                <LazyProductImage
+                                  src={entry.product.image}
+                                  alt={entry.product.name}
+                                  fallbackSrc={prodWhiteSneakersImg}
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                />
+                              </div>
+                              <div className="p-2">
+                                <p className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
+                                  {entry.caption}
+                                </p>
+                                <p className="text-[11px] font-black text-[#DC2626] dark:text-rose-400">
+                                  {entry.ribbonText}
+                                </p>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </section>
+                  );
+                }
+
+                // 5) ADMIN-PUBLISHED: CAMPAIGN 3×2 GRID (Brand tag & AD badge appear only when Admin explicitly sets them)
+                if (sec.id === 'sale_ad_grid' && !isProductsLoading && saleAdGridEntries.length > 0) {
+                  return (
+                    <section key={sec.id} className="px-2 py-1.5">
+                      <div className="mb-2 px-0.5 flex items-center justify-between">
+                        <div>
+                          <h3 className="font-display font-black text-[15px] text-slate-950 dark:text-white leading-tight">
+                            {sec.bannerTitle || sec.title}
+                          </h3>
+                          {sec.subtitle && (
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                              {sec.subtitle}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-3 gap-x-1.5 gap-y-2.5">
+                        {saleAdGridEntries.map((entry) => (
+                          <button
+                            key={`sale-grid-${entry.product.id}`}
+                            type="button"
+                            onClick={() => {
+                              haptics.light();
+                              openProductDetail(entry.product);
+                            }}
+                            className="flex flex-col text-center group cursor-pointer active:scale-[0.98] transition-transform"
+                          >
+                            <div className="relative aspect-[4/5] w-full rounded-xl overflow-hidden bg-[#F5F5F6] dark:bg-stone-900">
+                              <LazyProductImage
+                                src={entry.product.image}
+                                alt={entry.product.name}
+                                fallbackSrc={prodWhiteSneakersImg}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              />
+                              {entry.brandLabel && (
+                                <span className="absolute top-1.5 left-1.5 bg-white/95 text-slate-950 text-[7px] font-black px-1 py-0.5 rounded max-w-[65%] truncate leading-none shadow-2xs">
+                                  {entry.brandLabel}
+                                </span>
+                              )}
+                              {entry.isAd && (
+                                <span className="absolute top-1.5 right-1.5 bg-slate-900/55 text-white text-[8px] font-bold px-1 py-0.5 rounded leading-none">
+                                  AD
+                                </span>
+                              )}
+                              <div className="absolute inset-x-0 bottom-0 bg-[#DC2626] text-white text-[10px] font-extrabold py-1 px-1 truncate">
+                                {entry.ribbonText}
+                              </div>
+                            </div>
+                            <span className="mt-1 text-[10px] font-medium text-slate-800 dark:text-slate-200 truncate w-full px-0.5">
+                              {entry.caption}
+                            </span>
+                          </button>
+                        ))}
                       </div>
                     </section>
                   );
@@ -2903,7 +3339,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
 
                 if (sec.id === 'top_value_deals' && !isProductsLoading && topValueDealsPicks.length > 0) {
                   return (
-                    <section key={sec.id} className="px-3.5 py-2">
+                    <section key={sec.id} className="px-2 py-1">
                       <div className="relative overflow-hidden rounded-2xl p-3 bg-gradient-to-br from-[#FFE082] via-[#FBBF24] to-[#F59E0B] dark:from-[#3D2808] dark:via-[#2E1E08] dark:to-[#211509] border border-amber-300/80 dark:border-amber-800/60 shadow-sm">
                         <div
                           className="pointer-events-none absolute inset-0 opacity-75 dark:opacity-30"
@@ -2989,7 +3425,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
 
                 if (sec.id === 'suggested_for_you' && !isProductsLoading && suggestedForYouPicks.length > 0) {
                   return (
-                    <section key={sec.id} className="px-3.5 py-2">
+                    <section key={sec.id} className="px-2 py-1">
                       <div className="rounded-2xl p-3 bg-gradient-to-br from-[#ECFDF5] via-[#EBF8FF] to-[#FFFDF9] dark:from-[#13221D] dark:via-[#141E26] dark:to-[#1B1614] border border-emerald-200/75 dark:border-emerald-900/40 shadow-sm">
                         <div className="flex items-center justify-between gap-2 mb-2.5">
                           <div className="min-w-0">
@@ -3074,9 +3510,9 @@ export const MainScreen: React.FC<MainScreenProps> = ({
 
                 if (sec.id === 'more_products' && !isProductsLoading && moreProductsPicks.length > 0) {
                   return (
-                    <section key={sec.id} className="px-3.5 py-2 relative">
-                      <div className="rounded-2xl p-3 bg-gradient-to-b from-[#FFF6EC] via-[#FFFDF9] to-white dark:from-[#221914] dark:via-[#1B1512] dark:to-[#181311] border border-orange-200/75 dark:border-stone-800 shadow-xs">
-                        <div className="flex items-center justify-between mb-2.5 gap-2">
+                    <section key={sec.id} className="px-2 py-1 relative">
+                      <div className="rounded-2xl p-2 bg-gradient-to-b from-[#FFF6EC] via-[#FFFDF9] to-white dark:from-[#221914] dark:via-[#1B1512] dark:to-[#181311] border border-orange-200/75 dark:border-stone-800 shadow-xs">
+                        <div className="flex items-center justify-between mb-1.5 px-0.5 gap-2">
                           <div>
                             <h3 className="font-display font-black text-sm text-slate-900 dark:text-white">
                               {sec.title}
@@ -3100,10 +3536,11 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                           <ProductGridSkeleton
                             count={4}
                             variant="compact"
+                            gapClass="gap-1.5"
                             label="Loading recommended products"
                           />
                         ) : (
-                          <div className="grid grid-cols-2 gap-3">
+                          <div className="grid grid-cols-2 gap-1.5">
                             {moreProductsPicks.map(({ product, isAdminCurated }) => {
                               const pct = getRealDiscountPercent(product);
                               return (
@@ -3113,9 +3550,9 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                                     haptics.light();
                                     openProductDetail(product);
                                   }}
-                                  className="bg-white dark:bg-[#211A17] rounded-2xl p-2.5 border border-orange-100/80 dark:border-stone-800 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer"
+                                  className="flex flex-col group cursor-pointer active:scale-[0.985] transition-transform"
                                 >
-                                  <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-[#FFF9F2] dark:bg-stone-900 mb-2">
+                                  <div className="relative aspect-[4/5] w-full rounded-xl overflow-hidden bg-[#F5F5F6] dark:bg-stone-900">
                                     <LazyProductImage
                                       src={product.image}
                                       alt={product.name}
@@ -3124,11 +3561,11 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                                     />
 
                                     {pct >= 45 ? (
-                                      <span className="absolute top-1.5 left-1.5 bg-indigo-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md shadow-xs">
+                                      <span className="absolute top-1.5 left-1.5 bg-indigo-600 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-md shadow-xs leading-none">
                                         Lowest price
                                       </span>
                                     ) : product.originalPrice > product.price && product.discount ? (
-                                      <span className="absolute top-1.5 left-1.5 bg-emerald-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md shadow-xs">
+                                      <span className="absolute top-1.5 left-1.5 bg-[#E53935] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-md shadow-xs leading-none">
                                         {product.discount}
                                       </span>
                                     ) : null}
@@ -3141,42 +3578,32 @@ export const MainScreen: React.FC<MainScreenProps> = ({
 
                                     {/* Genuine Rating pill at bottom only if genuinely rated */}
                                     {product.reviewsCount > 0 && (
-                                      <span className="absolute bottom-1.5 left-1.5 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs text-slate-800 dark:text-slate-200 text-[10px] font-bold px-1.5 py-0.5 rounded shadow-xs flex items-center gap-1">
+                                      <span className="absolute bottom-1.5 left-1.5 bg-white/95 dark:bg-stone-900/95 text-slate-900 dark:text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md shadow-xs flex items-center gap-0.5 leading-none">
                                         <span>{product.rating.toFixed(1)}</span>
                                         <Star className="w-2.5 h-2.5 fill-emerald-600 text-emerald-600" />
-                                        <span className="text-slate-400 font-normal">({product.reviewsCount})</span>
+                                        <span className="text-slate-500 dark:text-slate-400 font-medium">
+                                          ({product.reviewsCount.toLocaleString('en-IN')})
+                                        </span>
                                       </span>
                                     )}
                                   </div>
 
-                                  <div>
-                                    <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100 line-clamp-2 leading-tight">
+                                  <div className="pt-1.5 px-0.5 pb-1">
+                                    <h4 className="text-[12px] font-medium text-slate-800 dark:text-slate-100 truncate leading-snug">
                                       {product.name}
                                     </h4>
 
-                                    <div className="flex items-baseline gap-1.5 mt-1">
-                                      <span className="text-sm font-black text-slate-900 dark:text-white">
-                                        ₹{product.price.toLocaleString('en-IN')}
-                                      </span>
+                                    <div className="flex items-baseline gap-1.5 mt-0.5 flex-wrap leading-tight">
                                       {product.originalPrice > product.price && (
-                                        <span className="text-[10px] text-slate-400 line-through">
+                                        <span className="text-[11px] text-slate-400 line-through">
                                           ₹{product.originalPrice.toLocaleString('en-IN')}
                                         </span>
                                       )}
+                                      <span className="text-[13px] font-black text-slate-950 dark:text-white">
+                                        ₹{product.price.toLocaleString('en-IN')}
+                                      </span>
                                     </div>
                                   </div>
-
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      addToCart(product);
-                                    }}
-                                    className="mt-2 w-full py-1.5 bg-orange-50 dark:bg-stone-800 hover:bg-[#FF5722] text-[#FF5722] hover:text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                                  >
-                                    <ShoppingCart className="w-3.5 h-3.5" />
-                                    <span>Add to Cart</span>
-                                  </button>
                                 </div>
                               );
                             })}
@@ -3277,10 +3704,10 @@ export const MainScreen: React.FC<MainScreenProps> = ({
             {/* Right Pane: Subcategories & Product Cards Grid */}
             <div
               ref={categoriesScrollPaneRef}
-              className="flex-1 overflow-y-auto p-2.5 pb-24 no-scrollbar space-y-2.5"
+              className="flex-1 overflow-y-auto p-1.5 pb-24 no-scrollbar space-y-2"
             >
               {/* Category Header Banner */}
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#FFF4E8] dark:bg-[#211A17] border border-orange-100 dark:border-stone-800/70">
+              <div className="flex items-center justify-between p-2 rounded-xl bg-[#FFF4E8] dark:bg-[#211A17] border border-orange-100 dark:border-stone-800/70">
                 <div>
                   <h3 className="font-display font-black text-xs text-slate-900 dark:text-white uppercase tracking-wider">
                     {selectedCategory === 'All' ? 'All Collections' : selectedCategory}
@@ -3382,7 +3809,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                 <ProductGridSkeleton
                   count={6}
                   variant="compact"
-                  gapClass="gap-2"
+                  gapClass="gap-1.5"
                   label="Loading category products"
                 />
               ) : filteredProducts.length > 0 ? (
@@ -3392,20 +3819,20 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                   resetKey={`cat:${selectedCategory}:${sortBy}:${minPriceFilter ?? ''}:${maxPriceFilter ?? ''}:${searchQuery}`}
                   initialCount={8}
                   batchSize={8}
-                  columnsClassName="grid grid-cols-2 gap-2"
+                  columnsClassName="grid grid-cols-2 gap-1.5"
                   scrollContainerRef={categoriesScrollPaneRef}
                   skeletonVariant="compact"
-                  skeletonGapClass="gap-2"
+                  skeletonGapClass="gap-1.5"
                   renderItem={(product, idx) => (
                     <div
                       onClick={() => {
                         haptics.light();
                         openProductDetail(product);
                       }}
-                      className="h-full bg-white dark:bg-[#211A17] rounded-2xl p-2 border border-orange-100/80 dark:border-stone-800/80 shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group active:scale-[0.98]"
+                      className="flex flex-col group cursor-pointer active:scale-[0.985] transition-transform"
                     >
                       {/* Product Image Zone */}
-                      <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-[#FFF9F2] dark:bg-stone-900 mb-1.5">
+                      <div className="relative aspect-[4/5] w-full rounded-xl overflow-hidden bg-[#F5F5F6] dark:bg-stone-900">
                         <LazyProductImage
                           src={product.image}
                           alt={product.name}
@@ -3413,8 +3840,8 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                           fallbackSrc={prodWhiteSneakersImg}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
-                        {product.originalPrice > product.price && (
-                          <span className="absolute top-1.5 left-1.5 bg-emerald-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md shadow-xs">
+                        {product.originalPrice > product.price && product.discount && (
+                          <span className="absolute top-1.5 left-1.5 bg-[#E53935] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-md shadow-xs leading-none">
                             {product.discount}
                           </span>
                         )}
@@ -3427,7 +3854,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                             toggleWishlist(product.id, product.name);
                           }}
                           aria-label={wishlist.includes(product.id) ? 'Remove from Wishlist' : 'Add to Wishlist'}
-                          className={`absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center transition-all duration-200 active:scale-75 shadow-xs z-10 cursor-pointer ${
+                          className={`absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center transition-all duration-200 active:scale-75 shadow-2xs z-10 cursor-pointer ${
                             wishlist.includes(product.id)
                               ? 'bg-rose-50 dark:bg-rose-950/90 text-rose-500 scale-105'
                               : 'bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs text-slate-400 dark:text-slate-300 hover:text-rose-500'
@@ -3441,60 +3868,34 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                             }`}
                           />
                         </button>
+
+                        {product.reviewsCount > 0 && (
+                          <span className="absolute bottom-1.5 left-1.5 bg-white/95 dark:bg-stone-900/95 text-slate-900 dark:text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md shadow-xs flex items-center gap-0.5 leading-none">
+                            <span>{product.rating.toFixed(1)}</span>
+                            <Star className="w-2.5 h-2.5 fill-emerald-600 text-emerald-600" />
+                            <span className="text-slate-500 dark:text-slate-400 font-medium">
+                              ({product.reviewsCount.toLocaleString('en-IN')})
+                            </span>
+                          </span>
+                        )}
                       </div>
 
                       {/* Info Zone */}
-                      <div className="flex-1 flex flex-col justify-between">
-                        <div>
-                          <span className="text-[9px] font-black text-[#FF5722] dark:text-[#FF8A65] uppercase tracking-wider block">
-                            {product.category}
-                          </span>
-                          <h4 className="text-[11px] font-bold text-slate-800 dark:text-slate-100 line-clamp-2 leading-tight">
-                            {product.name}
-                          </h4>
+                      <div className="pt-1.5 px-0.5 pb-1">
+                        <h4 className="text-[12px] font-medium text-slate-800 dark:text-slate-100 truncate leading-snug">
+                          {product.name}
+                        </h4>
 
-                          <div className="flex items-center gap-1 my-1">
-                            {product.reviewsCount > 0 ? (
-                              <span className="flex items-center gap-0.5 bg-emerald-600 text-white text-[9px] font-black px-1.5 py-0.2 rounded">
-                                <span>{product.rating.toFixed(1)}</span>
-                                <Star className="w-2 h-2 fill-white text-white" />
-                              </span>
-                            ) : (
-                              <span className="text-[9px] text-amber-600 dark:text-amber-400 font-bold bg-amber-50 dark:bg-amber-950/40 px-1 rounded">
-                                New
-                              </span>
-                            )}
-                            <span className="text-[9px] text-slate-400">
-                              ({product.reviewsCount})
+                        <div className="flex items-baseline gap-1.5 mt-0.5 flex-wrap leading-tight">
+                          {product.originalPrice > product.price && (
+                            <span className="text-[11px] text-slate-400 line-through">
+                              ₹{product.originalPrice.toLocaleString('en-IN')}
                             </span>
-                          </div>
-
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-xs font-black text-slate-900 dark:text-white">
-                              ₹{product.price.toLocaleString('en-IN')}
-                            </span>
-                            {product.originalPrice > product.price && (
-                              <span className="text-[9px] text-slate-400 line-through">
-                                ₹{product.originalPrice.toLocaleString('en-IN')}
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[9px] text-slate-500 dark:text-slate-400 font-semibold block">
-                            Standard Delivery
+                          )}
+                          <span className="text-[13px] font-black text-slate-950 dark:text-white">
+                            ₹{product.price.toLocaleString('en-IN')}
                           </span>
                         </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            addToCart(product);
-                          }}
-                          className="mt-2 w-full py-1.5 bg-[#FF5722] hover:bg-[#E64A19] text-white text-[11px] font-extrabold rounded-xl flex items-center justify-center gap-1 active:scale-95 transition-all shadow-2xs cursor-pointer"
-                        >
-                          <ShoppingCart className="w-3 h-3" />
-                          <span>Add to Cart</span>
-                        </button>
                       </div>
                     </div>
                   )}
@@ -3629,10 +4030,10 @@ export const MainScreen: React.FC<MainScreenProps> = ({
 
             {/* Best Steal Deals Products */}
             <div>
-              <h4 className="font-display font-bold text-sm text-slate-900 dark:text-white mb-2.5">
+              <h4 className="font-display font-bold text-sm text-slate-900 dark:text-white mb-2">
                 Today&apos;s Super Steals
               </h4>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-1.5">
                 {allProducts.slice(1, 5).map((product) => (
                   <div
                     key={product.id}
@@ -3640,17 +4041,17 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                       haptics.light();
                       openProductDetail(product);
                     }}
-                    className="bg-white dark:bg-[#211A17] rounded-2xl p-2.5 border border-orange-100/80 dark:border-stone-800 shadow-xs flex flex-col justify-between hover:shadow-md transition-all cursor-pointer group"
+                    className="flex flex-col group cursor-pointer active:scale-[0.985] transition-transform"
                   >
-                    <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-orange-50/40 dark:bg-[#181311] mb-2">
+                    <div className="relative aspect-[4/5] w-full rounded-xl overflow-hidden bg-[#F5F5F6] dark:bg-stone-900">
                       <LazyProductImage
                         src={product.image}
                         alt={product.name}
                         fallbackSrc={prodWhiteSneakersImg}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
-                      {product.originalPrice > product.price && (
-                        <span className="absolute top-1.5 left-1.5 bg-[#FF5722] text-white text-[9px] font-black px-1.5 py-0.5 rounded-md shadow-xs">
+                      {product.originalPrice > product.price && product.discount && (
+                        <span className="absolute top-1.5 left-1.5 bg-[#E53935] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-md shadow-xs leading-none">
                           {product.discount}
                         </span>
                       )}
@@ -3664,10 +4065,10 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                         }}
                         aria-label={wishlist.includes(product.id) ? 'Remove from Wishlist' : 'Add to Wishlist'}
                         title={wishlist.includes(product.id) ? 'Remove from Wishlist' : 'Add to Wishlist'}
-                        className={`absolute top-1.5 right-1.5 w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200 active:scale-75 shadow-xs z-10 cursor-pointer ${
+                        className={`absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center transition-all duration-200 active:scale-75 shadow-2xs z-10 cursor-pointer ${
                           wishlist.includes(product.id)
                             ? 'bg-rose-50 dark:bg-rose-950/90 text-rose-500 scale-105'
-                            : 'bg-white/85 dark:bg-stone-900/85 backdrop-blur-xs text-slate-400 dark:text-slate-300 hover:text-rose-500 hover:bg-white dark:hover:bg-stone-800'
+                            : 'bg-white/85 dark:bg-stone-900/85 backdrop-blur-xs text-slate-400 dark:text-slate-300 hover:text-rose-500'
                         }`}
                       >
                         <Heart
@@ -3678,34 +4079,34 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                           }`}
                         />
                       </button>
-                    </div>
 
-                    <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100 line-clamp-2 leading-tight">
-                      {product.name}
-                    </h4>
-
-                    <div className="flex items-baseline gap-1.5 my-1.5">
-                      <span className="text-sm font-black text-slate-900 dark:text-white">
-                        ₹{product.price.toLocaleString('en-IN')}
-                      </span>
-                      {product.originalPrice > product.price && (
-                        <span className="text-[10px] text-slate-400 dark:text-slate-500 line-through">
-                          ₹{product.originalPrice.toLocaleString('en-IN')}
+                      {product.reviewsCount > 0 && (
+                        <span className="absolute bottom-1.5 left-1.5 bg-white/95 dark:bg-stone-900/95 text-slate-900 dark:text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md shadow-xs flex items-center gap-0.5 leading-none">
+                          <span>{product.rating.toFixed(1)}</span>
+                          <Star className="w-2.5 h-2.5 fill-emerald-600 text-emerald-600" />
+                          <span className="text-slate-500 dark:text-slate-400 font-medium">
+                            ({product.reviewsCount.toLocaleString('en-IN')})
+                          </span>
                         </span>
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        addToCart(product);
-                      }}
-                      className="w-full py-1.5 bg-[#FF5722] hover:bg-[#E64A19] text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-xs cursor-pointer"
-                    >
-                      <ShoppingCart className="w-3.5 h-3.5" />
-                      <span>Claim Deal</span>
-                    </button>
+                    <div className="pt-1.5 px-0.5 pb-1">
+                      <h4 className="text-[12px] font-medium text-slate-800 dark:text-slate-100 truncate leading-snug">
+                        {product.name}
+                      </h4>
+
+                      <div className="flex items-baseline gap-1.5 mt-0.5 flex-wrap leading-tight">
+                        {product.originalPrice > product.price && (
+                          <span className="text-[11px] text-slate-400 dark:text-slate-500 line-through">
+                            ₹{product.originalPrice.toLocaleString('en-IN')}
+                          </span>
+                        )}
+                        <span className="text-[13px] font-black text-slate-950 dark:text-white">
+                          ₹{product.price.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -3719,7 +4120,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
         {activeTab === 'cart' && (
           <div
             key="tab-panel-cart"
-            className={`flex-1 flex flex-col p-3 pb-6 ${
+            className={`flex-1 flex flex-col p-3 pb-40 ${
               tabTransitionDirection === 'right' ? 'animate-tab-from-right' : 'animate-tab-from-left'
             }`}
           >
@@ -4144,7 +4545,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                               haptics.light();
                               setSelectedUpiApp(app);
                             }}
-                            className={`py-1.5 px-1 rounded-lg text-[10px] font-bold border transition-all text-center cursor-pointer ${
+                            className={`py-2 px-1 rounded-lg text-[11px] font-bold border transition-all text-center cursor-pointer truncate ${
                               selectedUpiApp === app
                                 ? 'bg-[#FF5722] text-white border-[#FF5722] shadow-xs'
                                 : 'bg-white dark:bg-[#181311] text-slate-700 dark:text-slate-300 border-orange-100 dark:border-stone-700 hover:border-[#FF5722]'
@@ -4170,8 +4571,8 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                   )}
                 </div>
 
-                {/* Sticky Checkout Bottom Bar */}
-                <div className="sticky bottom-14 left-0 right-0 z-30 -mx-3 -mb-6 p-3 bg-white/95 dark:bg-[#181311]/95 backdrop-blur-md border-t border-orange-100 dark:border-stone-800 flex items-center justify-between shadow-xl">
+                {/* Fixed Checkout Bottom Bar anchored cleanly above Bottom Navigation */}
+                <div className="fixed bottom-[calc(3.85rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-full max-w-[440px] z-30 px-3 py-2.5 bg-white/95 dark:bg-[#181311]/95 backdrop-blur-md border-t border-orange-100 dark:border-stone-800 flex items-center justify-between shadow-xl">
                   <div>
                     <span className="text-base font-black text-slate-900 dark:text-white font-display block">
                       ₹{finalPayable.toLocaleString('en-IN')}

@@ -76,7 +76,7 @@ export const MainScreenSkeleton: React.FC<MainScreenSkeletonProps> = ({ classNam
         </section>
 
         {/* Product Cards Grid Skeleton */}
-        <section className="px-3.5 space-y-2.5">
+        <section className="px-2 space-y-2">
           <div className="flex items-center justify-between">
             <div className="w-28 h-4 bg-slate-200 dark:bg-slate-800 rounded animate-pulse" />
             <div className="w-12 h-3 bg-orange-200 dark:bg-orange-900/40 rounded animate-pulse" />
@@ -85,6 +85,7 @@ export const MainScreenSkeleton: React.FC<MainScreenSkeletonProps> = ({ classNam
           <ProductGridSkeleton
             count={4}
             variant="compact"
+            gapClass="gap-1.5"
             label="Loading featured products"
           />
         </section>

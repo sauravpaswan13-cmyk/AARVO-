@@ -116,10 +116,10 @@ export function LazyCatalogGrid<T>({
   resetKey,
   initialCount = 8,
   batchSize = 8,
-  columnsClassName = 'grid grid-cols-2 gap-2',
+  columnsClassName = 'grid grid-cols-2 gap-1.5',
   scrollContainerRef,
   skeletonVariant = 'compact',
-  skeletonGapClass = 'gap-2',
+  skeletonGapClass = 'gap-1.5',
 }: LazyCatalogGridProps<T>) {
   const [visibleCount, setVisibleCount] = useState<number>(initialCount);
   const sentinelRef = useRef<HTMLDivElement | null>(null);

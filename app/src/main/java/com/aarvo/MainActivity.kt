@@ -902,20 +902,36 @@ private fun AarvoFloatingToastBanner(
     }
     if (showLoginRequired) LoginRequiredDialog({ showLoginRequired = false; onLogin() }, { showLoginRequired = false })
     if (showNotifications) { NotificationsScreen(PaddingValues(0.dp), api) { showNotifications = false }; return }
-    if (showCheckout) CheckoutDialog(api, (cartItems.sumOf { it.pricePaise } - couponDiscountPaise).coerceAtLeast(0L), checkoutLoading, checkoutMessage, { if (!checkoutLoading) showCheckout = false }) { fullName, phone, line1, city, state, postalCode, paymentMethod ->
-        checkoutLoading = true; checkoutMessage = "Creating secure order..."; scope.launch { try {
-            val items = JSONArray().apply { cartViewModel.distinctItems().forEach { product -> put(JSONObject().put("productId", product.id).put("quantity", cartViewModel.quantity(product.id))) } }
-            val address = JSONObject().apply { put("fullName", fullName.trim()); put("phone", phone.trim()); put("line1", line1.trim()); put("line2", ""); put("city", city.trim()); put("state", state.trim()); put("postalCode", postalCode.trim()); put("country", "IN") }
-            val order = api.createOrder(items, address, paymentMethod)
-            if (order.optString("paymentMode") == "COD" || paymentMethod == "COD") {
-                checkoutMessage = "COD order placed successfully. Pay cash on delivery."; cartViewModel.clear(); showCheckout = false; checkoutLoading = false
-                Toast.makeText(activity, "COD Order Confirmed! Order #${order.optString("orderId", order.optString("id"))}", Toast.LENGTH_LONG).show()
-            } else {
-                val options = JSONObject().apply { put("key", order.getString("keyId")); put("amount", order.getLong("amountPaise")); put("currency", order.getString("currency")); put("name", "AARVO"); put("description", "AARVO marketplace order"); put("order_id", order.getString("gatewayOrderId")); put("prefill", JSONObject().put("name", fullName.trim()).put("contact", phone.trim())); put("notes", JSONObject().put("order_id", order.getString("orderId"))) }
-                if (order.optString("paymentMode") == "TEST") { checkoutMessage = "Test checkout complete. Order confirmed."; cartViewModel.clear(); showCheckout = false; checkoutLoading = false }
-                else { checkoutMessage = "Opening secure payment..."; activity.startRazorpayPayment(options) { paymentId, paymentError -> scope.launch { if (paymentId != null) { val signature = PaymentBridge.lastSignature; val gatewayOrderId = PaymentBridge.lastOrderId ?: order.getString("gatewayOrderId"); if (!signature.isNullOrBlank()) { try { api.verifyPayment(order.getString("orderId"), paymentId, gatewayOrderId, signature); checkoutMessage = "Payment verified. Order confirmed."; cartViewModel.clear(); showCheckout = false } catch (t: Throwable) { checkoutMessage = t.message ?: "Payment verification failed. Order was not confirmed." } } else checkoutMessage = "Payment completed but verification data was missing. Order remains unconfirmed." } else { checkoutMessage = paymentError ?: "Payment cancelled or failed."; try { api.cancelOrder(order.getString("orderId"), "BUYER_PAYMENT_CANCELLED") } catch (_: Throwable) { } }; checkoutLoading = false; PaymentBridge.clear() } } }
-            }
-        } catch (t: Throwable) { checkoutLoading = false; checkoutMessage = t.message ?: "Unable to create order." } }
+    if (showCheckout) {
+        val checkoutLineItems = cartViewModel.distinctItems().map { product ->
+            product to cartViewModel.quantity(product.id).coerceAtLeast(1)
+        }
+        CheckoutDialog(
+            api = api,
+            totalPaise = (cartItems.sumOf { it.pricePaise } - couponDiscountPaise).coerceAtLeast(0L),
+            loading = checkoutLoading,
+            message = checkoutMessage,
+            cartLineItems = checkoutLineItems,
+            couponDiscountPaise = couponDiscountPaise,
+            appliedCouponCode = appliedCouponCode,
+            isDarkTheme = isDarkTheme,
+            onDismiss = { if (!checkoutLoading) showCheckout = false }
+        ) { fullName, phone, line1, city, state, postalCode, paymentMethod ->
+            checkoutLoading = true; checkoutMessage = "Creating secure order..."; scope.launch { try {
+                val items = JSONArray().apply { cartViewModel.distinctItems().forEach { product -> put(JSONObject().put("productId", product.id).put("quantity", cartViewModel.quantity(product.id))) } }
+                val address = JSONObject().apply { put("fullName", fullName.trim()); put("phone", phone.trim()); put("line1", line1.trim()); put("line2", ""); put("city", city.trim()); put("state", state.trim()); put("postalCode", postalCode.trim()); put("country", "IN") }
+                val order = api.createOrder(items, address, paymentMethod)
+                if (order.optString("paymentMode") == "COD" || paymentMethod == "COD") {
+                    checkoutMessage = "COD order placed successfully. Pay cash on delivery."; cartViewModel.clear(); showCheckout = false; checkoutLoading = false
+                    Toast.makeText(activity, "COD Order Confirmed! Order #${order.optString("orderId", order.optString("id"))}", Toast.LENGTH_LONG).show()
+                } else {
+                    val options = JSONObject().apply { put("key", order.getString("keyId")); put("amount", order.getLong("amountPaise")); put("currency", order.getString("currency")); put("name", "AARVO"); put("description", "AARVO marketplace order"); put("order_id", order.getString("gatewayOrderId")); put("prefill", JSONObject().put("name", fullName.trim()).put("contact", phone.trim())); put("notes", JSONObject().put("order_id", order.getString("orderId"))) }
+                    if (order.optString("paymentMode") == "TEST") { checkoutMessage = "Test checkout complete. Order confirmed."; cartViewModel.clear(); showCheckout = false; checkoutLoading = false }
+                    else { checkoutMessage = "Opening secure payment..."; activity.startRazorpayPayment(options) { paymentId, paymentError -> scope.launch { if (paymentId != null) { val signature = PaymentBridge.lastSignature; val gatewayOrderId = PaymentBridge.lastOrderId ?: order.getString("gatewayOrderId"); if (!signature.isNullOrBlank()) { try { api.verifyPayment(order.getString("orderId"), paymentId, gatewayOrderId, signature); checkoutMessage = "Payment verified. Order confirmed."; cartViewModel.clear(); showCheckout = false } catch (t: Throwable) { checkoutMessage = t.message ?: "Payment verification failed. Order was not confirmed." } } else checkoutMessage = "Payment completed but verification data was missing. Order remains unconfirmed." } else { checkoutMessage = paymentError ?: "Payment cancelled or failed."; try { api.cancelOrder(order.getString("orderId"), "BUYER_PAYMENT_CANCELLED") } catch (_: Throwable) { } }; checkoutLoading = false; PaymentBridge.clear() } } }
+                }
+            } catch (t: Throwable) { checkoutLoading = false; checkoutMessage = t.message ?: "Unable to create order." } }
+        }
+        return
     }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     ModalNavigationDrawer(
@@ -4164,8 +4180,22 @@ private fun ProductDetailsScreen(
     }
 }
 
-@Composable private fun CheckoutDialog(api: AarvoApiClient, totalPaise: Long, loading: Boolean, message: String, onDismiss: () -> Unit, onPlaceOrder: (String, String, String, String, String, String, String) -> Unit) {
+@Composable
+private fun CheckoutDialog(
+    api: AarvoApiClient,
+    totalPaise: Long,
+    loading: Boolean,
+    message: String,
+    cartLineItems: List<Pair<Product, Int>> = emptyList(),
+    couponDiscountPaise: Long = 0L,
+    appliedCouponCode: String? = null,
+    isDarkTheme: Boolean = false,
+    onDismiss: () -> Unit,
+    onPlaceOrder: (String, String, String, String, String, String, String) -> Unit
+) {
     val context = LocalContext.current
+    androidx.activity.compose.BackHandler(enabled = !loading) { onDismiss() }
+
     var fullName by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var line1 by remember { mutableStateOf("") }
@@ -4175,8 +4205,14 @@ private fun ProductDetailsScreen(
     var savedAddresses by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var selectedAddressId by remember { mutableStateOf("") }
     var addressLoading by remember { mutableStateOf(true) }
+    var showAddressForm by remember { mutableStateOf(false) }
+    var validationError by remember { mutableStateOf("") }
+
     var availablePaymentMethods by remember { mutableStateOf(listOf("RAZORPAY", "COD")) }
     var selectedPaymentMethod by remember { mutableStateOf("COD") }
+    var selectedOnlineChannel by remember { mutableStateOf("UPI") }
+    var selectedUpiApp by remember { mutableStateOf("GPay") }
+
     fun applyAddress(address: JSONObject) {
         selectedAddressId = address.optString("id")
         fullName = address.optString("full_name", address.optString("fullName"))
@@ -4185,15 +4221,29 @@ private fun ProductDetailsScreen(
         city = address.optString("city")
         state = address.optString("state")
         postalCode = address.optString("postal_code", address.optString("postalCode"))
+        validationError = ""
     }
+
     LaunchedEffect(api) {
         addressLoading = true
         try {
             val response = api.addresses()
             savedAddresses = buildList { for (i in 0 until response.length()) add(response.getJSONObject(i)) }
-            savedAddresses.firstOrNull { it.optBoolean("is_default", false) || it.optBoolean("isDefault", false) }?.let(::applyAddress)
-        } catch (_: Throwable) { savedAddresses = emptyList() }
-        finally { addressLoading = false }
+            val defaultAddr = savedAddresses.firstOrNull {
+                it.optBoolean("is_default", false) || it.optBoolean("isDefault", false)
+            } ?: savedAddresses.firstOrNull()
+            if (defaultAddr != null) {
+                applyAddress(defaultAddr)
+                showAddressForm = false
+            } else {
+                showAddressForm = true
+            }
+        } catch (_: Throwable) {
+            savedAddresses = emptyList()
+            showAddressForm = true
+        } finally {
+            addressLoading = false
+        }
         try {
             val options = api.checkoutOptions()
             val methods = options.optJSONArray("paymentMethods")
@@ -4209,214 +4259,801 @@ private fun ProductDetailsScreen(
             availablePaymentMethods = listOf("RAZORPAY", "COD")
         }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("🛍️ Secure Checkout", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF0F172A))
+
+    val isAddressValid =
+        fullName.isNotBlank() &&
+            Regex("^[6-9][0-9]{9}$").matches(phone.trim()) &&
+            line1.isNotBlank() &&
+            city.isNotBlank() &&
+            state.isNotBlank() &&
+            Regex("^[0-9]{6}$").matches(postalCode.trim())
+
+    val totalItemCount = cartLineItems.sumOf { it.second }.coerceAtLeast(1)
+    val totalMrpPaise = if (cartLineItems.isNotEmpty()) {
+        cartLineItems.sumOf { (p, qty) ->
+            maxOf(p.originalPricePaise, p.pricePaise) * qty
+        }
+    } else totalPaise
+    val totalSellingPaise = if (cartLineItems.isNotEmpty()) {
+        cartLineItems.sumOf { (p, qty) -> p.pricePaise * qty }
+    } else totalPaise
+    val productDiscountPaise = (totalMrpPaise - totalSellingPaise).coerceAtLeast(0L)
+    val totalSavingsPaise = productDiscountPaise + couponDiscountPaise
+
+    val screenBg = if (isDarkTheme) Color(0xFF140F0D) else Color(0xFFFFF8F3)
+    val cardBg = if (isDarkTheme) Color(0xFF211A17) else Color.White
+    val borderCol = if (isDarkTheme) Color(0xFF332823) else Color(0xFFF1E2D6)
+    val titleCol = if (isDarkTheme) Color.White else Color(0xFF0F172A)
+    val mutedCol = if (isDarkTheme) Color(0xFFCBD5E1) else Color(0xFF64748B)
+
+    Scaffold(
+        containerColor = screenBg,
+        topBar = {
+            Surface(
+                color = cardBg,
+                shadowElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { if (!loading) onDismiss() },
+                                enabled = !loading
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = titleCol
+                                )
+                            }
+                            Column {
+                                Text(
+                                    "Order Checkout",
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 17.sp,
+                                    color = titleCol
+                                )
+                                Text(
+                                    "$totalItemCount ${if (totalItemCount == 1) "item" else "items"} · 100% Secure",
+                                    fontSize = 11.sp,
+                                    color = mutedCol
+                                )
+                            }
+                        }
+
+                        Surface(
+                            color = Color(0xFFECFDF5),
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Text(
+                                "🔒 Safe Pay",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF047857),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+
+                    androidx.compose.material3.HorizontalDivider(color = borderCol, thickness = 1.dp)
+
+                    // Standard Shopping App 3-Step Checkout Indicator
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        CheckoutStepPill(step = "1", label = "Address", done = isAddressValid, active = !isAddressValid)
+                        Box(Modifier.weight(1f).padding(horizontal = 6.dp).height(1.5.dp).background(if (isAddressValid) Color(0xFF10B981) else borderCol))
+                        CheckoutStepPill(step = "2", label = "Summary", done = true, active = false)
+                        Box(Modifier.weight(1f).padding(horizontal = 6.dp).height(1.5.dp).background(Color(0xFFFF5722)))
+                        CheckoutStepPill(step = "3", label = "Payment", done = false, active = true)
+                    }
+                }
             }
         },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 480.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        bottomBar = {
+            Surface(
+                color = cardBg,
+                shadowElevation = 10.dp,
+                border = BorderStroke(1.dp, borderCol),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Surface(
-                    color = Color(0xFFFFF4E8),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(
+                            text = formatPaise(totalPaise),
+                            fontWeight = FontWeight.Black,
+                            fontSize = 19.sp,
+                            color = titleCol
+                        )
+                        Text(
+                            text = if (selectedPaymentMethod == "COD") {
+                                "Cash On Delivery · No extra fee"
+                            } else {
+                                "Online · $selectedOnlineChannel"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (selectedPaymentMethod == "COD") Color(0xFF047857) else Color(0xFFFF5722),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            if (!isAddressValid) {
+                                showAddressForm = true
+                                validationError = "Please enter valid Full Name, 10-digit Mobile, Street Address, City, State & 6-digit PIN code."
+                            } else {
+                                validationError = ""
+                                val methodToSend = if (selectedPaymentMethod == "COD") "COD" else "RAZORPAY"
+                                onPlaceOrder(fullName, phone, line1, city, state, postalCode, methodToSend)
+                            }
+                        },
+                        enabled = !loading,
+                        modifier = Modifier.height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (selectedPaymentMethod == "COD") Color(0xFF047857) else Color(0xFFFF5722),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        if (loading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text(
+                                text = if (selectedPaymentMethod == "COD") "Place Order ✓" else "Continue to Pay →",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // =================================================================
+            // SECTION 1: DELIVERY ADDRESS
+            // =================================================================
+            Surface(
+                color = cardBg,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, borderCol),
+                shadowElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Total Order Amount:", fontSize = 12.sp, color = Color(0xFF4A3B34))
-                        Text(formatPaise(totalPaise), fontWeight = FontWeight.Black, fontSize = 16.sp, color = Color(0xFFFF5722))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("📍", fontSize = 16.sp)
+                            Text(
+                                "Delivery Address",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                color = titleCol
+                            )
+                        }
+                        TextButton(
+                            onClick = { showAddressForm = !showAddressForm },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                if (showAddressForm && savedAddresses.isNotEmpty()) "Done" else if (showAddressForm) "New Address" else "+ Add / Edit",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFFF5722)
+                            )
+                        }
+                    }
+
+                    if (addressLoading) {
+                        Text("Loading your saved delivery addresses...", fontSize = 12.sp, color = mutedCol)
+                    }
+
+                    if (savedAddresses.isNotEmpty()) {
+                        savedAddresses.forEach { address ->
+                            val id = address.optString("id")
+                            val label = address.optString("label").ifBlank { "Home" }
+                            val name = address.optString("full_name", address.optString("fullName"))
+                            val addrPhone = address.optString("phone")
+                            val addressLine = listOf(
+                                address.optString("line1"),
+                                address.optString("city"),
+                                address.optString("state"),
+                                address.optString("postal_code", address.optString("postalCode"))
+                            ).filter { it.isNotBlank() }.joinToString(", ")
+                            val isSelected = selectedAddressId == id
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) {
+                                    if (isDarkTheme) Color(0xFF2E1E16) else Color(0xFFFFF4E8)
+                                } else {
+                                    if (isDarkTheme) Color(0xFF1A1412) else Color(0xFFFFFBF7)
+                                },
+                                border = BorderStroke(
+                                    if (isSelected) 1.5.dp else 1.dp,
+                                    if (isSelected) Color(0xFFFF5722) else borderCol
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        applyAddress(address)
+                                        showAddressForm = false
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(
+                                        text = if (isSelected) "●" else "○",
+                                        fontSize = 16.sp,
+                                        color = if (isSelected) Color(0xFFFF5722) else mutedCol,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(name.ifBlank { "Customer" }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = titleCol)
+                                            Surface(
+                                                color = if (isSelected) Color(0xFFFF5722).copy(alpha = 0.14f) else borderCol,
+                                                shape = RoundedCornerShape(4.dp)
+                                            ) {
+                                                Text(
+                                                    label.uppercase(),
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = if (isSelected) Color(0xFFFF5722) else mutedCol,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                        if (addressLine.isNotBlank()) {
+                                            Text(addressLine, fontSize = 12.sp, color = mutedCol, modifier = Modifier.padding(top = 3.dp))
+                                        }
+                                        if (addrPhone.isNotBlank()) {
+                                            Text("Phone: $addrPhone", fontSize = 11.sp, color = mutedCol, modifier = Modifier.padding(top = 2.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (showAddressForm || savedAddresses.isEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = fullName,
+                                onValueChange = { fullName = it; validationError = "" },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                label = { Text("Full Name *") }
+                            )
+                            OutlinedTextField(
+                                value = phone,
+                                onValueChange = { phone = it.filter(Char::isDigit).take(10); validationError = "" },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                label = { Text("10-digit Mobile Number *") }
+                            )
+                            OutlinedTextField(
+                                value = line1,
+                                onValueChange = { line1 = it; validationError = "" },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                label = { Text("House No., Building, Street, Area *") }
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = city,
+                                    onValueChange = { city = it; validationError = "" },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    label = { Text("City *") }
+                                )
+                                OutlinedTextField(
+                                    value = state,
+                                    onValueChange = { state = it; validationError = "" },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    label = { Text("State *") }
+                                )
+                            }
+                            OutlinedTextField(
+                                value = postalCode,
+                                onValueChange = { postalCode = it.filter(Char::isDigit).take(6); validationError = "" },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                label = { Text("6-digit PIN Code *") }
+                            )
+                        }
+                    }
+
+                    if (validationError.isNotBlank()) {
+                        Text(
+                            validationError,
+                            color = Color(0xFFDC2626),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
+            }
 
-                if (addressLoading) Text("Loading saved delivery addresses...", fontSize = 11.sp, color = Color(0xFF6B5B53))
-                if (savedAddresses.isNotEmpty()) {
-                    Text("Saved Delivery Addresses", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = Color(0xFF1F1612))
-                    savedAddresses.forEach { address ->
-                        val id = address.optString("id")
-                        val label = address.optString("label").ifBlank { "Saved address" }
-                        val name = address.optString("full_name", address.optString("fullName"))
-                        val addressLine = listOf(address.optString("line1"), address.optString("city"), address.optString("state"), address.optString("postal_code", address.optString("postalCode"))).filter { it.isNotBlank() }.joinToString(", ")
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (selectedAddressId == id) Color(0xFFFFF4E8) else Color(0xFFFFFBF7),
-                            border = BorderStroke(1.dp, if (selectedAddressId == id) Color(0xFFFF5722) else Color(0xFFEBD9CA)),
-                            modifier = Modifier.fillMaxWidth().clickable { applyAddress(address) }
-                        ) {
-                            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(if (selectedAddressId == id) "✓ " else "○ ", color = if (selectedAddressId == id) Color(0xFFFF5722) else Color(0xFF9E8E84), fontWeight = FontWeight.Bold)
-                                Column {
-                                    Text("$label — $name", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    Text(addressLine, fontSize = 10.sp, color = Color(0xFF6B5B53))
+            // =================================================================
+            // SECTION 2: ORDER SUMMARY (ITEMS BEING PURCHASED)
+            // =================================================================
+            if (cartLineItems.isNotEmpty()) {
+                Surface(
+                    color = cardBg,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, borderCol),
+                    shadowElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            "Order Summary ($totalItemCount ${if (totalItemCount == 1) "Item" else "Items"})",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            color = titleCol
+                        )
+                        cartLineItems.forEachIndexed { idx, (product, qty) ->
+                            if (idx > 0) {
+                                androidx.compose.material3.HorizontalDivider(color = borderCol, thickness = 1.dp)
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color(0xFFF8FAFC),
+                                    modifier = Modifier.size(56.dp)
+                                ) {
+                                    if (!product.imageUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = product.imageUrl,
+                                            contentDescription = product.name,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                            Text(product.emoji.ifBlank { "🛍️" }, fontSize = 24.sp)
+                                        }
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        product.name,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = titleCol,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        "Qty: $qty · Seller: ${product.sellerName.ifBlank { "AARVO Seller" }}",
+                                        fontSize = 11.sp,
+                                        color = mutedCol,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(top = 3.dp)
+                                    ) {
+                                        Text(
+                                            formatPaise(product.pricePaise * qty),
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 14.sp,
+                                            color = titleCol
+                                        )
+                                        if (product.originalPricePaise > product.pricePaise) {
+                                            Text(
+                                                formatPaise(product.originalPricePaise * qty),
+                                                fontSize = 11.sp,
+                                                color = mutedCol,
+                                                textDecoration = TextDecoration.LineThrough
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
+            }
 
-                Text("Delivery Address Details", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF0F172A))
-                OutlinedTextField(fullName, { fullName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Full Name") })
-                OutlinedTextField(phone, { phone = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("10-digit Phone Number") })
-                OutlinedTextField(line1, { line1 = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("House/Street Address") })
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(city, { city = it }, Modifier.weight(1f), singleLine = true, label = { Text("City") })
-                    OutlinedTextField(state, { state = it }, Modifier.weight(1f), singleLine = true, label = { Text("State") })
-                }
-                OutlinedTextField(postalCode, { postalCode = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("6-digit PIN code") })
-
-                Spacer(Modifier.height(4.dp))
-                Text("Select Payment Option", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF0F172A))
-
-                // Interactive Payment Method Toggle
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFF1F5F9))
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+            // =================================================================
+            // SECTION 3: PRICE DETAILS
+            // =================================================================
+            Surface(
+                color = cardBg,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, borderCol),
+                shadowElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (selectedPaymentMethod == "COD") Color(0xFFF59E0B) else Color.Transparent,
-                        modifier = Modifier.weight(1f).clickable { selectedPaymentMethod = "COD" }
-                    ) {
+                    Text(
+                        "PRICE DETAILS",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.sp,
+                        color = titleCol
+                    )
+                    androidx.compose.material3.HorizontalDivider(color = borderCol, thickness = 1.dp)
+
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Total MRP ($totalItemCount ${if (totalItemCount == 1) "item" else "items"})", fontSize = 13.sp, color = mutedCol)
+                        Text(formatPaise(totalMrpPaise), fontSize = 13.sp, color = titleCol)
+                    }
+                    if (productDiscountPaise > 0) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Discount on MRP", fontSize = 13.sp, color = Color(0xFF047857))
+                            Text("-${formatPaise(productDiscountPaise)}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF047857))
+                        }
+                    }
+                    if (couponDiscountPaise > 0) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Coupon (${appliedCouponCode ?: "Applied"})", fontSize = 13.sp, color = Color(0xFF047857))
+                            Text("-${formatPaise(couponDiscountPaise)}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF047857))
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Delivery Charges", fontSize = 13.sp, color = mutedCol)
+                        Text("FREE", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF047857))
+                    }
+                    androidx.compose.material3.HorizontalDivider(color = borderCol, thickness = 1.dp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Total Amount", fontSize = 15.sp, fontWeight = FontWeight.Black, color = titleCol)
+                        Text(formatPaise(totalPaise), fontSize = 17.sp, fontWeight = FontWeight.Black, color = titleCol)
+                    }
+                    if (totalSavingsPaise > 0) {
                         Text(
-                            "💵 Cash On Delivery",
-                            fontSize = 11.sp,
+                            "You will save ${formatPaise(totalSavingsPaise)} on this order",
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (selectedPaymentMethod == "COD") Color.White else Color(0xFF475569),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 8.dp)
+                            color = Color(0xFF047857)
                         )
                     }
-
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (selectedPaymentMethod != "COD") Color(0xFFFF5722) else Color.Transparent,
-                        modifier = Modifier.weight(1f).clickable { selectedPaymentMethod = "RAZORPAY" }
-                    ) {
-                        Text(
-                            "⚡ Online UPI",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selectedPaymentMethod != "COD") Color.White else Color(0xFF475569),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-                    }
-                }
-
-                // Option 1: Cash On Delivery Card
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (selectedPaymentMethod == "COD") Color(0xFFFFFBEB) else Color.White,
-                    border = BorderStroke(if (selectedPaymentMethod == "COD") 2.dp else 1.dp, if (selectedPaymentMethod == "COD") Color(0xFFF59E0B) else Color(0xFFE2E8F0)),
-                    modifier = Modifier.fillMaxWidth().clickable { selectedPaymentMethod = "COD" }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Text("💵", fontSize = 20.sp)
-                            Spacer(Modifier.width(10.dp))
-                            Column {
-                                Text("Cash On Delivery (COD)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF92400E))
-                                Text("Pay cash directly at doorstep when order arrives. Zero extra fees.", fontSize = 10.sp, color = Color(0xFF78350F))
-                            }
-                        }
-                        Text(if (selectedPaymentMethod == "COD") "●" else "○", fontSize = 18.sp, color = if (selectedPaymentMethod == "COD") Color(0xFFD97706) else Color(0xFF94A3B8), fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                // Option 2: Online Payment Card
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (selectedPaymentMethod != "COD") Color(0xFFFFF4E8) else Color.White,
-                    border = BorderStroke(if (selectedPaymentMethod != "COD") 2.dp else 1.dp, if (selectedPaymentMethod != "COD") Color(0xFFFF5722) else Color(0xFFE2E8F0)),
-                    modifier = Modifier.fillMaxWidth().clickable { selectedPaymentMethod = "RAZORPAY" }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Text("📱", fontSize = 20.sp)
-                            Spacer(Modifier.width(10.dp))
-                            Column {
-                                Text("Online Payment (UPI, Cards, NetBanking)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF1E293B))
-                                Text("Instant secure payment via GPay, PhonePe, Paytm or Cards.", fontSize = 10.sp, color = Color(0xFF64748B))
-                            }
-                        }
-                        Text(if (selectedPaymentMethod != "COD") "●" else "○", fontSize = 18.sp, color = if (selectedPaymentMethod != "COD") Color(0xFFFF5722) else Color(0xFF94A3B8), fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                // Add Payment Method Button
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, Color(0xFFFFD8B8)),
-                    color = Color(0xFFFFF4E8),
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        Toast.makeText(context, "Payment options updated. UPI & COD are ready for instant checkout.", Toast.LENGTH_SHORT).show()
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("💳", fontSize = 14.sp)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Add Payment Method (Cards / Wallets)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF5722))
-                        }
-                        Text("+", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF5722))
-                    }
-                }
-
-                if (message.isNotBlank()) {
-                    Text(message, color = Color(0xFF047857), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onPlaceOrder(fullName, phone, line1, city, state, postalCode, selectedPaymentMethod) },
-                enabled = !loading && fullName.isNotBlank() && Regex("^[6-9][0-9]{9}$").matches(phone.trim()) && line1.isNotBlank() && city.isNotBlank() && state.isNotBlank() && Regex("^[0-9]{6}$").matches(postalCode.trim()),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (selectedPaymentMethod == "COD") Color(0xFF047857) else Color(0xFFFF5722),
-                    contentColor = Color.White
-                )
+
+            // =================================================================
+            // SECTION 4: PAYMENT OPTIONS (ALL SHOPPING APP METHODS)
+            // =================================================================
+            Surface(
+                color = cardBg,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, borderCol),
+                shadowElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                if (loading) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White)
-                } else {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
-                        if (selectedPaymentMethod == "COD") "✓ Confirm Cash On Delivery" else "Pay Securely Online",
-                        fontWeight = FontWeight.Bold
+                        "Payment Options",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp,
+                        color = titleCol
+                    )
+
+                    // Option 1: Cash On Delivery
+                    if ("COD" in availablePaymentMethods) {
+                        val codSelected = selectedPaymentMethod == "COD"
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (codSelected) Color(0xFFFFFBEB) else cardBg,
+                            border = BorderStroke(if (codSelected) 2.dp else 1.dp, if (codSelected) Color(0xFFF59E0B) else borderCol),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedPaymentMethod = "COD" }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Text("💵", fontSize = 22.sp)
+                                    Column {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text("Cash On Delivery (COD)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF92400E))
+                                            Surface(color = Color(0xFF047857), shape = RoundedCornerShape(4.dp)) {
+                                                Text("Popular", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
+                                            }
+                                        }
+                                        Text(
+                                            "Pay via Cash or UPI when order arrives at doorstep. Zero extra fees.",
+                                            fontSize = 11.sp,
+                                            color = Color(0xFF78350F),
+                                            modifier = Modifier.padding(top = 2.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    if (codSelected) "●" else "○",
+                                    fontSize = 20.sp,
+                                    color = if (codSelected) Color(0xFFD97706) else mutedCol,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    // Option 2: UPI (GPay / PhonePe / Paytm / Any UPI)
+                    val upiSelected = selectedPaymentMethod != "COD" && selectedOnlineChannel == "UPI"
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (upiSelected) {
+                            if (isDarkTheme) Color(0xFF2E1E16) else Color(0xFFFFF4E8)
+                        } else cardBg,
+                        border = BorderStroke(if (upiSelected) 2.dp else 1.dp, if (upiSelected) Color(0xFFFF5722) else borderCol),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                selectedPaymentMethod = "RAZORPAY"
+                                selectedOnlineChannel = "UPI"
+                            }
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Text("⚡", fontSize = 22.sp)
+                                    Column {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text("UPI (GPay, PhonePe, Paytm)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = titleCol)
+                                            Surface(color = Color(0xFFFF5722), shape = RoundedCornerShape(4.dp)) {
+                                                Text("Instant", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
+                                            }
+                                        }
+                                        Text("Pay directly using any UPI app on your phone.", fontSize = 11.sp, color = mutedCol, modifier = Modifier.padding(top = 2.dp))
+                                    }
+                                }
+                                Text(
+                                    if (upiSelected) "●" else "○",
+                                    fontSize = 20.sp,
+                                    color = if (upiSelected) Color(0xFFFF5722) else mutedCol,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            if (upiSelected) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf("GPay", "PhonePe", "Paytm", "Any UPI").forEach { appName ->
+                                        val chipActive = selectedUpiApp == appName
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (chipActive) Color(0xFFFF5722) else cardBg,
+                                            border = BorderStroke(1.dp, if (chipActive) Color(0xFFFF5722) else borderCol),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clickable { selectedUpiApp = appName }
+                                        ) {
+                                            Text(
+                                                text = appName,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (chipActive) Color.White else titleCol,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1,
+                                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Option 3: Credit / Debit Cards
+                    val cardsSelected = selectedPaymentMethod != "COD" && selectedOnlineChannel == "Cards"
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (cardsSelected) {
+                            if (isDarkTheme) Color(0xFF2E1E16) else Color(0xFFFFF4E8)
+                        } else cardBg,
+                        border = BorderStroke(if (cardsSelected) 2.dp else 1.dp, if (cardsSelected) Color(0xFFFF5722) else borderCol),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                selectedPaymentMethod = "RAZORPAY"
+                                selectedOnlineChannel = "Cards"
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text("💳", fontSize = 22.sp)
+                                Column {
+                                    Text("Credit / Debit / ATM Cards", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = titleCol)
+                                    Text("Visa, Mastercard, RuPay & Maestro supported.", fontSize = 11.sp, color = mutedCol, modifier = Modifier.padding(top = 2.dp))
+                                }
+                            }
+                            Text(
+                                if (cardsSelected) "●" else "○",
+                                fontSize = 20.sp,
+                                color = if (cardsSelected) Color(0xFFFF5722) else mutedCol,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    // Option 4: NetBanking & Wallets
+                    val nbSelected = selectedPaymentMethod != "COD" && selectedOnlineChannel == "NetBanking & Wallets"
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (nbSelected) {
+                            if (isDarkTheme) Color(0xFF2E1E16) else Color(0xFFFFF4E8)
+                        } else cardBg,
+                        border = BorderStroke(if (nbSelected) 2.dp else 1.dp, if (nbSelected) Color(0xFFFF5722) else borderCol),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                selectedPaymentMethod = "RAZORPAY"
+                                selectedOnlineChannel = "NetBanking & Wallets"
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text("🏦", fontSize = 22.sp)
+                                Column {
+                                    Text("NetBanking & Wallets", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = titleCol)
+                                    Text("SBI, HDFC, ICICI, Axis & popular digital wallets.", fontSize = 11.sp, color = mutedCol, modifier = Modifier.padding(top = 2.dp))
+                                }
+                            }
+                            Text(
+                                if (nbSelected) "●" else "○",
+                                fontSize = 20.sp,
+                                color = if (nbSelected) Color(0xFFFF5722) else mutedCol,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (message.isNotBlank()) {
+                Surface(
+                    color = Color(0xFFECFDF5),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Color(0xFFA7F3D0)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        message,
+                        color = Color(0xFF065F46),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(12.dp)
                     )
                 }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !loading) {
-                Text("Cancel")
+
+            Text(
+                "🛡️ Safe and Secure Payments · Easy 7-Day Returns · 100% Authentic Products",
+                fontSize = 11.sp,
+                color = mutedCol,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CheckoutStepPill(step: String, label: String, done: Boolean, active: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Surface(
+            shape = CircleShape,
+            color = when {
+                done -> Color(0xFF10B981)
+                active -> Color(0xFFFF5722)
+                else -> Color(0xFFE2E8F0)
+            },
+            modifier = Modifier.size(18.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                Text(
+                    text = if (done) "✓" else step,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Black,
+                    color = if (done || active) Color.White else Color(0xFF475569)
+                )
             }
         }
-    )
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = if (active || done) FontWeight.Bold else FontWeight.Medium,
+            color = when {
+                done -> Color(0xFF047857)
+                active -> Color(0xFFFF5722)
+                else -> Color(0xFF64748B)
+            }
+        )
+    }
 }
 
 @Composable private fun AccountScreen(

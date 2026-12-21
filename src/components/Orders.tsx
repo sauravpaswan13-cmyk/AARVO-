@@ -30,6 +30,7 @@ import {
   OrderItemTimelineStep,
   OrderShippingAddress,
   OrderPriceBreakdown,
+  ReturnOrderPayload,
   TrackedOrder,
   TrackedOrderItem,
   buildCarrierTrackingUrl,
@@ -234,6 +235,8 @@ function normalizeToTrackedOrder(raw: Order): TrackedOrder {
     gatewayOrderId: existingTracked.gatewayOrderId,
     gatewayPaymentId: existingTracked.gatewayPaymentId,
     cancelReason: existingTracked.cancelReason,
+    cancelledAt: existingTracked.cancelledAt,
+    returnRequest: existingTracked.returnRequest,
   };
 }
 
@@ -342,6 +345,7 @@ export const Orders: React.FC<OrdersProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedItemsMap, setExpandedItemsMap] = useState<Record<string, boolean>>({});
   const [selectedOrder, setSelectedOrder] = useState<TrackedOrder | null>(null);
+  const [selectedOrderInitialPanel, setSelectedOrderInitialPanel] = useState<'cancel' | 'return' | null>(null);
   const [riderTrackOrder, setRiderTrackOrder] = useState<Order | null>(null);
 
   const notify = useCallback(
@@ -714,6 +718,159 @@ export const Orders: React.FC<OrdersProps> = ({
     setExpandedItemsMap((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const persistUpdatedOrders = useCallback((nextOrders: TrackedOrder[]) => {
+    try {
+      localStorage.setItem('aarvo_orders', JSON.stringify(nextOrders));
+    } catch {
+      // Ignore storage quota errors
+    }
+    onOrdersLoadedRef.current?.(nextOrders);
+  }, []);
+
+  const handleCancelOrder = useCallback(
+    async (order: TrackedOrder, reason: string, note: string) => {
+      const token =
+        authToken !== undefined && authToken !== null && authToken.trim()
+          ? authToken.trim()
+          : getStoredAuthToken();
+
+      if (order.source === 'api' && token) {
+        try {
+          await fetch(`${resolvedApiBase}/v1/orders/${encodeURIComponent(order.id)}/cancel`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ reason, note }),
+          });
+        } catch {
+          // Proceed with local update so buyer action is reflected immediately
+        }
+      }
+
+      const nowLabel = new Date().toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
+      const fullReason = note ? `${reason} — ${note}` : reason;
+
+      const applyCancel = (ord: TrackedOrder): TrackedOrder => ({
+        ...ord,
+        status: 'Cancelled',
+        statusStep: 1,
+        cancelReason: fullReason,
+        cancelledAt: nowLabel,
+        estimatedDelivery: 'Cancelled',
+        items: ord.items.map((it) => ({
+          ...it,
+          itemStatus: 'Cancelled',
+          itemStep: 0,
+          etaText: 'Order cancelled',
+          updatedAt: nowLabel,
+          itemEvents: [
+            ...it.itemEvents,
+            {
+              label: 'Order Cancelled',
+              timestamp: nowLabel,
+              detail: fullReason,
+              completed: true,
+            },
+          ],
+        })),
+        timeline: [
+          ...ord.timeline,
+          {
+            status: 'Order Cancelled',
+            time: nowLabel,
+            description: fullReason,
+            completed: true,
+          },
+        ],
+      });
+
+      setTrackedOrders((prev) => {
+        const next = prev.map((ord) => (ord.id === order.id ? applyCancel(ord) : ord));
+        persistUpdatedOrders(next);
+        return next;
+      });
+      setSelectedOrder((curr) => (curr && curr.id === order.id ? applyCancel(curr) : curr));
+      notify(`Order #${order.id} cancelled successfully. Refund/₹0 fee updated.`);
+    },
+    [authToken, notify, persistUpdatedOrders, resolvedApiBase]
+  );
+
+  const handleReturnOrder = useCallback(
+    async (order: TrackedOrder, payload: ReturnOrderPayload) => {
+      const token =
+        authToken !== undefined && authToken !== null && authToken.trim()
+          ? authToken.trim()
+          : getStoredAuthToken();
+
+      if (order.source === 'api' && token) {
+        try {
+          await fetch(`${resolvedApiBase}/v1/orders/${encodeURIComponent(order.id)}/return`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify(payload),
+          });
+        } catch {
+          // Proceed with local update so buyer request is saved immediately
+        }
+      }
+
+      const nowLabel = new Date().toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
+      const requestId = `RET-${String(Date.now()).slice(-6)}`;
+      const returnRequest = {
+        requestId,
+        type: payload.type,
+        reason: payload.reason,
+        note: payload.note || undefined,
+        refundUpiId: payload.refundUpiId || undefined,
+        status: 'Requested' as const,
+        requestedAt: nowLabel,
+      };
+
+      const eventLabel = payload.type === 'replacement' ? 'Replacement Requested' : 'Return & Refund Requested';
+      const eventDetail = `${requestId} · ${payload.reason}${payload.note ? ` (${payload.note})` : ''}`;
+
+      const applyReturn = (ord: TrackedOrder): TrackedOrder => ({
+        ...ord,
+        returnRequest,
+        timeline: [
+          ...ord.timeline,
+          {
+            status: eventLabel,
+            time: nowLabel,
+            description: eventDetail,
+            completed: true,
+          },
+        ],
+      });
+
+      setTrackedOrders((prev) => {
+        const next = prev.map((ord) => (ord.id === order.id ? applyReturn(ord) : ord));
+        persistUpdatedOrders(next);
+        return next;
+      });
+      setSelectedOrder((curr) => (curr && curr.id === order.id ? applyReturn(curr) : curr));
+      notify(
+        `${payload.type === 'replacement' ? 'Replacement' : 'Return'} request ${requestId} submitted! Pickup within 48 hours.`
+      );
+    },
+    [authToken, notify, persistUpdatedOrders, resolvedApiBase]
+  );
+
   const handleExportCsv = () => {
     if (filteredOrders.length === 0) {
       notify('No orders available to export.');
@@ -945,6 +1102,7 @@ export const Orders: React.FC<OrdersProps> = ({
                   key={order.id}
                   onClick={() => {
                     haptics.selection();
+                    setSelectedOrderInitialPanel(null);
                     setSelectedOrder(order);
                   }}
                   className="bg-white dark:bg-[#181311] rounded-2xl border border-orange-100 dark:border-stone-800 hover:border-[#FF5722]/50 dark:hover:border-[#FF8A65]/50 shadow-xs transition-colors overflow-hidden cursor-pointer"
@@ -971,7 +1129,11 @@ export const Orders: React.FC<OrdersProps> = ({
                         ₹{order.total.toLocaleString('en-IN')}
                       </span>
                       <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                        {order.status}
+                        {order.returnRequest
+                          ? order.returnRequest.type === 'replacement'
+                            ? 'Replacement Req.'
+                            : 'Return Req.'
+                          : order.status}
                       </span>
                     </div>
                   </div>
@@ -1178,7 +1340,35 @@ export const Orders: React.FC<OrdersProps> = ({
                       <span className="truncate">{order.deliveryAddress}</span>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                      {order.status === 'Processing' && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            haptics.selection();
+                            setSelectedOrderInitialPanel('cancel');
+                            setSelectedOrder(order);
+                          }}
+                          className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                      {order.status === 'Delivered' && !order.returnRequest && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            haptics.selection();
+                            setSelectedOrderInitialPanel('return');
+                            setSelectedOrder(order);
+                          }}
+                          className="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/60 text-sky-700 dark:text-sky-300 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          Return
+                        </button>
+                      )}
                       {order.status !== 'Cancelled' && (
                         <button
                           type="button"
@@ -1190,7 +1380,7 @@ export const Orders: React.FC<OrdersProps> = ({
                           className="px-3 py-1.5 rounded-xl bg-[#FF5722] hover:bg-[#E64A19] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                         >
                           <Bike className="w-3.5 h-3.5" />
-                          <span>Track Rider</span>
+                          <span>Track</span>
                         </button>
                       )}
                       <button
@@ -1198,11 +1388,12 @@ export const Orders: React.FC<OrdersProps> = ({
                         onClick={(e) => {
                           e.stopPropagation();
                           haptics.selection();
+                          setSelectedOrderInitialPanel(null);
                           setSelectedOrder(order);
                         }}
                         className="px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 dark:bg-[#241B17] dark:hover:bg-[#30241E] text-slate-800 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
                       >
-                        <span>Order Details</span>
+                        <span>Details</span>
                         <ExternalLink className="w-3 h-3" />
                       </button>
                     </div>
@@ -1218,7 +1409,10 @@ export const Orders: React.FC<OrdersProps> = ({
       <OrderDetailsModal
         order={selectedOrder}
         isOpen={!!selectedOrder}
-        onClose={() => setSelectedOrder(null)}
+        onClose={() => {
+          setSelectedOrder(null);
+          setSelectedOrderInitialPanel(null);
+        }}
         onReorder={(it) => {
           if (onReorder) onReorder(it);
         }}
@@ -1226,6 +1420,9 @@ export const Orders: React.FC<OrdersProps> = ({
         onShowToast={notify}
         onNavigateToCart={onNavigateToCart}
         onTrackRider={(ord) => setRiderTrackOrder(ord)}
+        onCancelOrder={handleCancelOrder}
+        onReturnOrder={handleReturnOrder}
+        initialActionPanel={selectedOrderInitialPanel}
         customerName={customerName}
         customerPhone={customerPhone}
         onOpenSupport={onOpenSupport}
