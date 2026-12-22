@@ -456,7 +456,6 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
       `---------------`,
       `Items Subtotal : INR ${breakdown.itemsSubtotal.toLocaleString('en-IN')}`,
       `Delivery Fee   : ${breakdown.deliveryFee === 0 ? 'Included' : `INR ${breakdown.deliveryFee.toLocaleString('en-IN')}`}`,
-      breakdown.platformFee > 0 ? `Platform Fee   : INR ${breakdown.platformFee.toLocaleString('en-IN')}` : '',
       breakdown.discount > 0 ? `Discount       : -INR ${breakdown.discount.toLocaleString('en-IN')}` : '',
       `GST (Included) : INR ${breakdown.taxIncluded.toLocaleString('en-IN')}`,
       `Grand Total    : INR ${breakdown.grandTotal.toLocaleString('en-IN')}`,
@@ -1259,15 +1258,6 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                         : `₹${breakdown.deliveryFee.toLocaleString('en-IN')}`}
                     </span>
                   </div>
-
-                  {breakdown.platformFee > 0 && (
-                    <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-                      <span>Platform &amp; Handling Fee</span>
-                      <span className="tabular-nums text-slate-800 dark:text-slate-200 font-medium">
-                        ₹{breakdown.platformFee.toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                  )}
 
                   {breakdown.discount > 0 && (
                     <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400">

@@ -1358,8 +1358,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
       : appliedCouponCode === 'WELCOME100' && totalSellingPrice >= 499
       ? 100
       : 0;
-  const platformFee = cartItems.length > 0 ? 3 : 0;
-  const finalPayable = Math.max(0, totalSellingPrice - couponDiscount + platformFee);
+  const finalPayable = Math.max(0, totalSellingPrice - couponDiscount);
   const primaryCartCategory = cartItems[0]?.product?.category || '';
 
   useEffect(() => {
@@ -4438,11 +4437,6 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                   <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                     <span>Delivery Charges</span>
                     <span className="text-slate-700 dark:text-slate-300 font-semibold">Calculated at checkout</span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-                    <span>Platform Fee</span>
-                    <span>₹{platformFee}</span>
                   </div>
 
                   <div className="flex items-center justify-between text-sm font-black text-slate-900 dark:text-white border-t border-orange-100/70 dark:border-stone-800 pt-2">
