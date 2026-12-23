@@ -1,0 +1,12 @@
+{
+  "name": "AARVO – Online Shopping Marketplace India",
+  "short_name": "AARVO",
+  "description": "Shop Mobiles, Electronics, Fashion, Home & Living, Grocery and Beauty on AARVO across India.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#FF5722",
+  "background_color": "#F6F3F0",
+  "lang": "en-IN"
+}

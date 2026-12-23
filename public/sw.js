@@ -14,10 +14,6 @@ const PRECACHE_ASSETS = [
   '/pwa-192x192.png',
   '/pwa-512x512.png',
   '/apple-touch-icon.png',
-  '/src/assets/aarvo/aarvo_logo_transparent.png',
-  '/src/assets/aarvo/aarvo_logo_isolated.jpg',
-  '/src/assets/aarvo/aarvo_splash_screen.jpg',
-  '/src/assets/aarvo/hero_banner_1.jpg',
 ];
 
 // Install Event: Precaches core app shell assets

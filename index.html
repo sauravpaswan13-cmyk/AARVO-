@@ -1,58 +1,102 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    
-    <!-- Primary App Metadata -->
-    <title>AARVO Shopping</title>
-    <meta name="description" content="AARVO Online Shopping Marketplace - Shop Mobiles, Fashion, Electronics, Home & Living and Top Deals with doorstep delivery" />
-    <meta name="keywords" content="AARVO, shopping, online marketplace, mobiles, electronics, fashion, top deals, discounts" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
+    <!-- Primary SEO Metadata -->
+    <title>AARVO – Online Shopping Marketplace India</title>
+    <meta name="description" content="Shop Mobiles, Electronics, Fashion, Home & Living, Grocery and Beauty on AARVO. Discover genuine seller products with doorstep delivery across India." />
+    <meta name="keywords" content="AARVO, online shopping India, marketplace, mobiles, electronics, fashion, home and living, grocery, beauty, doorstep delivery" />
     <meta name="author" content="AARVO Marketplace" />
-    
-    <!-- Theme & Mobile App Appearance Metadata -->
+    <meta name="robots" content="index, follow" />
+    <meta name="googlebot" content="index, follow, max-image-preview:large" />
+
+    <!-- Theme & Browser Appearance Metadata -->
     <meta name="theme-color" content="#FFE5CC" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#26160C" media="(prefers-color-scheme: dark)" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="AARVO" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    
-    <!-- Web App Manifest & PWA Installability -->
+
+    <!-- Web App Manifest & PWA Installability (Chrome / Edge / Safari) -->
     <link rel="manifest" href="/manifest.json" />
 
     <!-- Icons & Favicon Metadata -->
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preload" as="image" href="/src/assets/aarvo/aarvo_logo_transparent.png" />
 
     <!-- OpenGraph Social Share Card Metadata -->
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="AARVO Shopping" />
-    <meta property="og:title" content="AARVO Shopping" />
-    <meta property="og:description" content="AARVO Online Shopping Marketplace - Shop Mobiles, Fashion, Electronics, Home & Living and Top Deals with doorstep delivery" />
-    <meta property="og:image" content="/src/assets/aarvo/aarvo_logo_transparent.png" />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:site_name" content="AARVO" />
+    <meta property="og:title" content="AARVO – Online Shopping Marketplace India" />
+    <meta property="og:description" content="Shop Mobiles, Electronics, Fashion, Home & Living, Grocery and Beauty on AARVO. Discover genuine seller products with doorstep delivery across India." />
+    <meta property="og:image" content="/pwa-512x512.png" />
 
-    <!-- Twitter Card Metadata -->
+    <!-- Twitter / X Card Metadata -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="AARVO Shopping" />
-    <meta name="twitter:description" content="AARVO Online Shopping Marketplace - Shop Mobiles, Fashion, Electronics, Home & Living and Top Deals with doorstep delivery" />
-    <meta name="twitter:image" content="/src/assets/aarvo/aarvo_logo_transparent.png" />
+    <meta name="twitter:title" content="AARVO – Online Shopping Marketplace India" />
+    <meta name="twitter:description" content="Shop Mobiles, Electronics, Fashion, Home & Living, Grocery and Beauty on AARVO. Discover genuine seller products with doorstep delivery across India." />
+    <meta name="twitter:image" content="/pwa-512x512.png" />
 
-    <!-- Schema.org JSON-LD Structured Data Metadata -->
+    <!-- Dynamic Canonical & OpenGraph URL Resolution -->
+    <script>
+      (function () {
+        try {
+          var canonicalUrl = window.location.origin + window.location.pathname;
+          var link = document.createElement('link');
+          link.setAttribute('rel', 'canonical');
+          link.setAttribute('href', canonicalUrl);
+          document.head.appendChild(link);
+
+          var ogUrl = document.createElement('meta');
+          ogUrl.setAttribute('property', 'og:url');
+          ogUrl.setAttribute('content', canonicalUrl);
+          document.head.appendChild(ogUrl);
+        } catch (_) {}
+      })();
+    </script>
+
+    <!-- Schema.org JSON-LD Structured Data (Google Rich Results & Sitelinks Searchbox) -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "WebApplication",
-      "name": "AARVO Shopping",
-      "applicationCategory": "ShoppingApplication",
-      "operatingSystem": "All",
-      "description": "AARVO Online Shopping Marketplace - Shop Mobiles, Fashion, Electronics, Home & Living and Top Deals with doorstep delivery",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "INR"
-      }
+      "@graph": [
+        {
+          "@type": "OnlineStore",
+          "name": "AARVO",
+          "description": "Online shopping marketplace in India offering mobiles, electronics, fashion, home & living, grocery, and beauty from participating sellers.",
+          "address": {
+            "@type": "PostalAddress",
+            "addressCountry": "IN"
+          }
+        },
+        {
+          "@type": "WebSite",
+          "name": "AARVO – Online Shopping Marketplace India",
+          "inLanguage": "en-IN",
+          "potentialAction": {
+            "@type": "SearchAction",
+            "target": "/?q={search_term_string}",
+            "query-input": "required name=search_term_string"
+          }
+        },
+        {
+          "@type": "WebApplication",
+          "name": "AARVO Shopping",
+          "applicationCategory": "ShoppingApplication",
+          "operatingSystem": "All",
+          "description": "Shop Mobiles, Electronics, Fashion, Home & Living, Grocery and Beauty on AARVO with doorstep delivery across India.",
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "INR"
+          }
+        }
+      ]
     }
     </script>
   </head>

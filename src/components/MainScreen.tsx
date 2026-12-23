@@ -136,12 +136,25 @@ export const MainScreen: React.FC<MainScreenProps> = ({
   // Navigation tabs: 'home' | 'categories' | 'offers' | 'cart' | 'account'
   const [activeTab, setActiveTab] = useState<'home' | 'categories' | 'offers' | 'cart' | 'account'>(() => {
     try {
+      const tabParam = new URLSearchParams(window.location.search).get('tab')?.toLowerCase();
+      if (tabParam === 'categories' || tabParam === 'offers' || tabParam === 'cart' || tabParam === 'account' || tabParam === 'home') {
+        return tabParam;
+      }
+      if (tabParam === 'orders') {
+        return 'account';
+      }
       return localStorage.getItem('aarvo_settings_open') === 'true' ? 'account' : 'home';
     } catch {
       return 'home';
     }
   });
-  const [isOrdersViewOpen, setIsOrdersViewOpen] = useState(false);
+  const [isOrdersViewOpen, setIsOrdersViewOpen] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('tab')?.toLowerCase() === 'orders';
+    } catch {
+      return false;
+    }
+  });
   const [isSettingsViewOpen, setIsSettingsViewOpen] = useState<boolean>(() => {
     try {
       return localStorage.getItem('aarvo_settings_open') === 'true';
@@ -211,10 +224,22 @@ export const MainScreen: React.FC<MainScreenProps> = ({
     setActiveTab('account');
     setIsSettingsViewOpen(true);
   };
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [selectedCategory, setSelectedCategory] = useState<string>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('category')?.trim() || 'All';
+    } catch {
+      return 'All';
+    }
+  });
   const [sortBy, setSortBy] = useState<ProductSortOption>('relevance');
   const [currentSlide, setCurrentSlide] = useState(0);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('q')?.trim() || '';
+    } catch {
+      return '';
+    }
+  });
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
   const [isVoiceListening, setIsVoiceListening] = useState(false);
