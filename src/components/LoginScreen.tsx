@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import aarvoLogoTransparent from '../assets/aarvo/aarvo_logo_transparent.png';
 
 interface LoginScreenProps {
   onSuccess?: () => void;
@@ -55,7 +56,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onSuccess }) => {
           <div className="flex items-center gap-3 pt-2">
             <div className="w-12 h-12 flex items-center justify-center">
               <img
-                src="/src/assets/aarvo/aarvo_logo_transparent.png"
+                src={aarvoLogoTransparent}
                 alt="AARVO logo"
                 className="w-full h-full object-contain mix-blend-multiply"
               />

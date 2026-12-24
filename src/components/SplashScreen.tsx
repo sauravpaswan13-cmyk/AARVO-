@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import aarvoLogoTransparent from '../assets/aarvo/aarvo_logo_transparent.png';
 
 interface SplashScreenProps {
   onFinish: () => void;
@@ -42,7 +43,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           {/* Static 3D Ribbon 'A' Logo - matching Login Screen logo */}
           <div className="relative w-44 h-44 sm:w-52 sm:h-52 mb-6 flex items-center justify-center">
             <img
-              src="/src/assets/aarvo/aarvo_logo_transparent.png"
+              src={aarvoLogoTransparent}
               alt="AARVO Logo"
               loading="eager"
               decoding="sync"

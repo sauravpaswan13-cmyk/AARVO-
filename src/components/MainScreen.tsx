@@ -106,6 +106,7 @@ import {
   getCategorySectionId,
 } from '../utils/homeMerchandising';
 import CategoryHomeShelf from './CategoryHomeShelf';
+import aarvoLogoTransparent from '../assets/aarvo/aarvo_logo_transparent.png';
 
 interface MainScreenProps {
   onLogout?: () => void;
@@ -5185,7 +5186,7 @@ export const MainScreen: React.FC<MainScreenProps> = ({
                 <div className="flex items-center justify-between pb-4 border-b border-orange-100 dark:border-stone-800">
                   <div className="flex items-center gap-2">
                     <img
-                      src="/src/assets/aarvo/aarvo_logo_transparent.png"
+                      src={aarvoLogoTransparent}
                       alt="AARVO Logo"
                       className="w-7 h-7 object-contain"
                     />

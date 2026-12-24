@@ -1,6 +1,7 @@
 services:
+  # 1. Main AARVO Shopping Web App (Exact same app on Chrome/Google)
   - type: web
-    name: aarvo-official-website
+    name: aarvo-app
     runtime: static
     buildCommand: npm install && npm run build
     staticPublishPath: dist
@@ -8,3 +9,10 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
+
+  # 2. Separate Privacy, Policies & Legal Pages Site (Play Store / Razorpay URLs)
+  - type: web
+    name: aarvo-official-website
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: aarvo-website

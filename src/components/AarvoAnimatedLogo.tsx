@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { haptics } from '../utils/haptics';
+import aarvoLogoTransparent from '../assets/aarvo/aarvo_logo_transparent.png';
 
 interface AarvoAnimatedLogoProps {
   onClick?: () => void;
@@ -188,7 +189,7 @@ export const AarvoAnimatedLogo: React.FC<AarvoAnimatedLogoProps> = ({
           }}
         >
           <img
-            src="/src/assets/aarvo/aarvo_logo_transparent.png"
+            src={aarvoLogoTransparent}
             alt="AARVO Real Ribbon Icon"
             className="w-full h-full object-contain pointer-events-none"
             draggable={false}

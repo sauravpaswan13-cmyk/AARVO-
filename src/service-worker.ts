@@ -10,10 +10,11 @@ export const SW_DYNAMIC_CACHE_NAME = 'aarvo-dynamic-v1';
 export const PRECACHE_ASSETS: readonly string[] = [
   '/',
   '/index.html',
-  '/src/assets/aarvo/aarvo_logo_transparent.png',
-  '/src/assets/aarvo/aarvo_logo_isolated.jpg',
-  '/src/assets/aarvo/aarvo_splash_screen.jpg',
-  '/src/assets/aarvo/hero_banner_1.jpg',
+  '/manifest.json',
+  '/favicon.png',
+  '/pwa-192x192.png',
+  '/pwa-512x512.png',
+  '/apple-touch-icon.png',
 ] as const;
 
 export interface ServiceWorkerOptions {
