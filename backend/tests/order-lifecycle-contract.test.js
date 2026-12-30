@@ -59,11 +59,19 @@ test('COD checkout is disabled by default and never calls Razorpay for COD order
   assert.match(server, /AARVO_COD_ENABLED/);
   assert.match(server, /app\.get\('\/v1\/checkout\/options'/);
   assert.match(server, /paymentMethod === 'COD' && !codEnabled/);
-  assert.match(server, /paymentMethod === 'COD' \? null/);
+  assert.match(server, /let gatewayOrder = null;/);
+  assert.match(server, /if \(paymentMethod === 'RAZORPAY' && !testCheckout\)/);
   assert.match(server, /'COD_PENDING'/);
   assert.match(server, /'CONFIRMED'/);
   assert.match(server, /IDEMPOTENCY_PAYMENT_METHOD_MISMATCH/);
   assert.match(server, /COD_CANCELLED/);
+});
+
+test('Razorpay verification never marks an authorized-but-uncaptured payment as paid', () => {
+  const verifyRoute = server.slice(server.indexOf("app.post('/v1/payments/verify'"), server.indexOf("app.post('/v1/orders/:id/cancel'"));
+  assert.match(verifyRoute, /payment.status !== 'captured'/);
+  assert.match(verifyRoute, /PAYMENT_NOT_CAPTURED/);
+  assert.doesNotMatch(verifyRoute, /\['authorized', 'captured'\]/);
 });
 
 test('COD collection requires delivered status and creates seller sale ledger once', () => {

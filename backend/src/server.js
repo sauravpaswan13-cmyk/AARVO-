@@ -4,6 +4,7 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import rawBody from 'fastify-raw-body';
 import pg from 'pg';
+import Redis from 'ioredis';
 import { databasePoolOptions } from './runtime-config.js';
 import { normalizePageLimit, decodeProductCursor, encodeProductCursor } from './catalog-pagination.js';
 import jwt from 'jsonwebtoken';
@@ -24,7 +25,24 @@ const razorpay = process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET 
 
 await app.register(helmet);
 await app.register(cors, { origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : true });
-await app.register(rateLimit, { max: 120, timeWindow: '1 minute', errorResponseBuilder: () => ({ error: 'RATE_LIMITED' }) });
+const rateLimitRedis = process.env.REDIS_URL
+  ? new Redis(process.env.REDIS_URL, { maxRetriesPerRequest: 1, enableOfflineQueue: false, connectTimeout: 5000 })
+  : null;
+rateLimitRedis?.on('error', (error) => app.log.error({ err: error }, 'distributed rate-limit Redis error'));
+if (rateLimitRedis) {
+  try { await rateLimitRedis.ping(); }
+  catch (error) {
+    await rateLimitRedis.quit().catch(() => {});
+    throw new Error('REDIS_RATE_LIMIT_STORE_UNAVAILABLE', { cause: error });
+  }
+}
+await app.register(rateLimit, {
+  max: 120,
+  timeWindow: '1 minute',
+  ...(rateLimitRedis ? { redis: rateLimitRedis } : {}),
+  errorResponseBuilder: () => ({ error: 'RATE_LIMITED' })
+});
+app.addHook('onClose', async () => { if (rateLimitRedis) await rateLimitRedis.quit(); });
 await app.register(rawBody, { field: 'rawBody', global: false, encoding: 'utf8', runFirst: true });
 
 const requireAuth = async (request, reply) => {
@@ -69,7 +87,8 @@ const healthHandler = async (_request, reply) => {
     databaseConfigured: Boolean(pool),
     auth: Boolean(JWT_SECRET),
     paymentsConfigured: Boolean(razorpay),
-    razorpayWebhookConfigured: Boolean(RAZORPAY_WEBHOOK_SECRET)
+    razorpayWebhookConfigured: Boolean(RAZORPAY_WEBHOOK_SECRET),
+    rateLimitStore: !process.env.REDIS_URL ? 'instance-local' : (rateLimitRedis?.status === 'ready' ? 'redis' : 'redis-unavailable')
   });
 };
 app.get('/health', healthHandler);
@@ -481,6 +500,30 @@ app.post('/v1/orders', { preHandler: requireRole('BUYER') }, async (request, rep
   if (normalized.some(x => !Number.isInteger(x.productId) || !Number.isInteger(x.quantity) || x.quantity < 1 || x.quantity > 100)) return reply.code(400).send({ error:'INVALID_ORDER_ITEMS' });
   const merged = new Map();
   for (const item of normalized) merged.set(item.productId, (merged.get(item.productId) || 0) + item.quantity);
+  const ids = [...merged.keys()].sort((a,b) => a-b);
+  const orderId = randomUUID();
+  let gatewayOrder = null;
+  let preflightTotal = null;
+  if (paymentMethod === 'RAZORPAY' && !testCheckout) {
+    const preflight = await pool.query(
+      'SELECT id,price_paise,delivery_fee_paise,online_payment_enabled,cod_enabled,stock_quantity,is_published FROM products WHERE id=ANY($1::bigint[])',
+      [ids]
+    );
+    if (preflight.rowCount !== ids.length) return reply.code(409).send({ error: 'PRODUCT_CHANGED' });
+    let preflightSubtotal = 0, preflightSellerDelivery = 0;
+    for (const product of preflight.rows) {
+      const qty = merged.get(Number(product.id));
+      if (!product.is_published || Number(product.stock_quantity) < qty) return reply.code(409).send({ error: `INSUFFICIENT_STOCK:${product.id}` });
+      if (product.online_payment_enabled === false) return reply.code(409).send({ error: `ONLINE_PAYMENT_NOT_AVAILABLE:${product.id}` });
+      preflightSubtotal += Number(product.price_paise) * qty;
+      preflightSellerDelivery += Number(product.delivery_fee_paise || 0) * qty;
+    }
+    preflightTotal = preflightSubtotal + DELIVERY_FEE_PAISE + preflightSellerDelivery
+      + Math.floor(preflightSubtotal * PLATFORM_FEE_BPS / 10000);
+    // Razorpay is an external network call: create its order before opening the
+    // PostgreSQL transaction so row locks and pool connections are not held.
+    gatewayOrder = await razorpay.orders.create({ amount: preflightTotal, currency: 'INR', receipt: orderId });
+  }
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -491,7 +534,6 @@ app.post('/v1/orders', { preHandler: requireRole('BUYER') }, async (request, rep
       if (o.payment_method !== paymentMethod) return reply.code(409).send({ error:'IDEMPOTENCY_PAYMENT_METHOD_MISMATCH' });
       return { orderId:o.id,amountPaise:o.total_paise,currency:'INR',...(o.gateway_order_id ? {gatewayOrderId:o.gateway_order_id,keyId:process.env.RAZORPAY_KEY_ID} : {}),paymentStatus:o.payment_status,status:o.status,paymentMethod:o.payment_method,paymentMode:o.payment_method==='COD'?'COD':(testCheckout?'TEST':'RAZORPAY'),idempotentReplay:true };
     }
-    const ids = [...merged.keys()].sort((a,b) => a-b);
     const products = await client.query('SELECT id,seller_id,price_paise,delivery_fee_paise,warranty_period_months,guarantee_period_months,online_payment_enabled,cod_enabled,stock_quantity,is_published FROM products WHERE id=ANY($1::bigint[]) FOR UPDATE', [ids]);
     if (products.rowCount !== ids.length) throw httpError(409,'PRODUCT_CHANGED');
     let subtotal = 0, sellerDeliveryFee = 0;
@@ -506,8 +548,10 @@ app.post('/v1/orders', { preHandler: requireRole('BUYER') }, async (request, rep
     const platformFee = Math.floor(subtotal*PLATFORM_FEE_BPS/10000);
     const totalDeliveryFee = DELIVERY_FEE_PAISE + sellerDeliveryFee;
     const total = subtotal + totalDeliveryFee + platformFee;
-    const orderId = randomUUID();
-    const gatewayOrder = paymentMethod === 'COD' ? null : (testCheckout ? {id:`TEST_${orderId}`} : await razorpay.orders.create({amount:total,currency:'INR',receipt:orderId}));
+    if (paymentMethod === 'RAZORPAY' && !testCheckout && total !== preflightTotal) {
+      throw httpError(409, 'CART_CHANGED_RETRY_CHECKOUT');
+    }
+    if (paymentMethod === 'RAZORPAY' && testCheckout) gatewayOrder = { id: `TEST_${orderId}` };
     const initialPaymentStatus = paymentMethod === 'COD' ? 'COD_PENDING' : (testCheckout ? 'CAPTURED' : 'CREATED');
     const initialOrderStatus = paymentMethod === 'COD' ? 'CONFIRMED' : (testCheckout ? 'PAID' : 'PENDING_PAYMENT');
     await client.query("INSERT INTO orders(id,buyer_id,subtotal_paise,delivery_fee_paise,platform_fee_paise,total_paise,payment_status,status,address_json,gateway_order_id,payment_expires_at,idempotency_key,payment_method) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,CASE WHEN $7='CREATED' THEN now()+($11 * interval '1 minute') ELSE NULL END,$12,$13)", [orderId,request.user.sub,subtotal,totalDeliveryFee,platformFee,total,initialPaymentStatus,initialOrderStatus,JSON.stringify(address),gatewayOrder?.id || null,PAYMENT_WINDOW_MINUTES,idempotencyKey,paymentMethod]);
@@ -536,7 +580,69 @@ app.post('/v1/orders', { preHandler: requireRole('BUYER') }, async (request, rep
 const orderQuery=`SELECT o.*,COALESCE(json_agg(json_build_object('productId',ol.product_id,'sellerId',ol.seller_id,'quantity',ol.quantity,'unitPricePaise',ol.unit_price_paise,'sellerAmountPaise',ol.seller_amount_paise)) FILTER (WHERE ol.order_id IS NOT NULL),'[]') AS items FROM orders o LEFT JOIN order_lines ol ON ol.order_id=o.id WHERE o.id=$1`;
 app.get('/v1/orders',{preHandler:requireRole('BUYER')},async(request,reply)=>{if(!pool)return reply.code(503).send({error:'DATABASE_NOT_CONFIGURED'});return(await pool.query(`SELECT o.id,o.subtotal_paise,o.delivery_fee_paise,o.platform_fee_paise,o.total_paise,o.payment_method,o.cod_collected_at,o.cod_collection_reference,o.payment_status,o.status,o.address_json,o.gateway_order_id,o.gateway_payment_id,o.tracking_json,o.payment_expires_at,o.cancelled_at,o.cancel_reason,o.created_at,o.updated_at FROM orders o WHERE o.buyer_id=$1 ORDER BY o.created_at DESC`,[request.user.sub])).rows;});
 app.get('/v1/orders/:id',{preHandler:requireAuth},async(request,reply)=>{if(!pool)return reply.code(503).send({error:'DATABASE_NOT_CONFIGURED'});let result;if(request.user.role==='ADMIN')result=await pool.query(`${orderQuery} GROUP BY o.id`,[request.params.id]);else{const ownership=request.user.role==='BUYER'?'o.buyer_id=$2':'EXISTS (SELECT 1 FROM order_lines x WHERE x.order_id=o.id AND x.seller_id=$2)';result=await pool.query(`${orderQuery} AND ${ownership} GROUP BY o.id`,[request.params.id,request.user.sub]);}if(!result.rowCount)return reply.code(404).send({error:'ORDER_NOT_FOUND'});return result.rows[0];});
-app.post('/v1/payments/verify',{preHandler:requireRole('BUYER')},async(request,reply)=>{if(!pool||!razorpay||!process.env.RAZORPAY_KEY_SECRET)return reply.code(503).send({error:'PAYMENTS_NOT_CONFIGURED'});const{orderId,razorpayOrderId,razorpayPaymentId,razorpaySignature}=request.body||{};if(!orderId||!razorpayOrderId||!razorpayPaymentId||!razorpaySignature)return reply.code(400).send({error:'INVALID_PAYMENT'});const client=await pool.connect();try{await client.query('BEGIN');const result=await client.query('SELECT id,total_paise,gateway_order_id,payment_status,status,payment_expires_at FROM orders WHERE id=$1 AND buyer_id=$2 FOR UPDATE',[orderId,request.user.sub]);if(!result.rowCount)throw httpError(404,'ORDER_NOT_FOUND');const order=result.rows[0];if(order.gateway_order_id!==razorpayOrderId)throw httpError(400,'PAYMENT_ORDER_MISMATCH');const expected=createHmac('sha256',process.env.RAZORPAY_KEY_SECRET).update(`${order.gateway_order_id}|${razorpayPaymentId}`).digest('hex');if(!safeSignatureEqual(expected,razorpaySignature))throw httpError(400,'INVALID_PAYMENT_SIGNATURE');if(order.payment_status==='CAPTURED'){await client.query('COMMIT');return{orderId,paymentStatus:'CAPTURED',status:order.status};}if(order.payment_expires_at&&new Date(order.payment_expires_at).getTime()<=Date.now())throw httpError(409,'PAYMENT_WINDOW_EXPIRED');const payment=await razorpay.payments.fetch(razorpayPaymentId);if(payment.order_id!==order.gateway_order_id||Number(payment.amount)!==Number(order.total_paise))throw httpError(400,'PAYMENT_DETAILS_MISMATCH');if(!['authorized','captured'].includes(payment.status))throw httpError(400,'PAYMENT_NOT_SUCCESSFUL');await client.query('UPDATE orders SET payment_status=$1,status=$2,gateway_payment_id=$3,payment_expires_at=NULL,updated_at=now() WHERE id=$4',['CAPTURED','PAID',razorpayPaymentId,orderId]);await client.query('INSERT INTO seller_ledger(seller_id,order_id,amount_paise,type) SELECT seller_id,order_id,seller_amount_paise,\'SALE\' FROM order_lines WHERE order_id=$1 AND NOT EXISTS (SELECT 1 FROM seller_ledger sl WHERE sl.order_id=order_lines.order_id AND sl.seller_id=order_lines.seller_id AND sl.type=\'SALE\')',[orderId]);await audit(client,request.user,'ORDER',orderId,'PAYMENT_CAPTURED',{paymentId:razorpayPaymentId});await client.query('COMMIT');return{orderId,paymentStatus:'CAPTURED',status:'PAID'};}catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}});
+app.post('/v1/payments/verify', { preHandler: requireRole('BUYER') }, async (request, reply) => {
+  if (!pool || !razorpay || !process.env.RAZORPAY_KEY_SECRET) return reply.code(503).send({ error: 'PAYMENTS_NOT_CONFIGURED' });
+  const { orderId, razorpayOrderId, razorpayPaymentId, razorpaySignature } = request.body || {};
+  if (!orderId || !razorpayOrderId || !razorpayPaymentId || !razorpaySignature) return reply.code(400).send({ error: 'INVALID_PAYMENT' });
+
+  // Read and verify the order and payment with Razorpay before opening a SQL
+  // transaction. The transaction below re-locks and revalidates local state.
+  const preview = await pool.query(
+    'SELECT id,total_paise,gateway_order_id,payment_status,status,payment_expires_at FROM orders WHERE id=$1 AND buyer_id=$2',
+    [orderId, request.user.sub]
+  );
+  if (!preview.rowCount) return reply.code(404).send({ error: 'ORDER_NOT_FOUND' });
+  const previewOrder = preview.rows[0];
+  if (previewOrder.gateway_order_id !== razorpayOrderId) return reply.code(400).send({ error: 'PAYMENT_ORDER_MISMATCH' });
+  const expected = createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+    .update(`${previewOrder.gateway_order_id}|${razorpayPaymentId}`).digest('hex');
+  if (!safeSignatureEqual(expected, razorpaySignature)) return reply.code(400).send({ error: 'INVALID_PAYMENT_SIGNATURE' });
+  if (previewOrder.payment_status === 'CAPTURED') return { orderId, paymentStatus: 'CAPTURED', status: previewOrder.status };
+  if (previewOrder.payment_expires_at && new Date(previewOrder.payment_expires_at).getTime() <= Date.now()) {
+    return reply.code(409).send({ error: 'PAYMENT_WINDOW_EXPIRED' });
+  }
+
+  const payment = await razorpay.payments.fetch(razorpayPaymentId);
+  if (payment.order_id !== previewOrder.gateway_order_id || Number(payment.amount) !== Number(previewOrder.total_paise)) {
+    return reply.code(400).send({ error: 'PAYMENT_DETAILS_MISMATCH' });
+  }
+  if (payment.status !== 'captured') return reply.code(409).send({ error: 'PAYMENT_NOT_CAPTURED' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(
+      'SELECT id,total_paise,gateway_order_id,payment_status,status,payment_expires_at FROM orders WHERE id=$1 AND buyer_id=$2 FOR UPDATE',
+      [orderId, request.user.sub]
+    );
+    if (!result.rowCount) throw httpError(404, 'ORDER_NOT_FOUND');
+    const order = result.rows[0];
+    if (order.gateway_order_id !== razorpayOrderId) throw httpError(400, 'PAYMENT_ORDER_MISMATCH');
+    if (order.payment_status === 'CAPTURED') {
+      await client.query('COMMIT');
+      return { orderId, paymentStatus: 'CAPTURED', status: order.status };
+    }
+    if (order.payment_expires_at && new Date(order.payment_expires_at).getTime() <= Date.now()) {
+      throw httpError(409, 'PAYMENT_WINDOW_EXPIRED');
+    }
+    if (payment.order_id !== order.gateway_order_id || Number(payment.amount) !== Number(order.total_paise)) {
+      throw httpError(400, 'PAYMENT_DETAILS_MISMATCH');
+    }
+    await client.query(
+      'UPDATE orders SET payment_status=$1,status=$2,gateway_payment_id=$3,payment_expires_at=NULL,updated_at=now() WHERE id=$4',
+      ['CAPTURED', 'PAID', razorpayPaymentId, orderId]
+    );
+    await client.query("INSERT INTO seller_ledger(seller_id,order_id,amount_paise,type) SELECT seller_id,order_id,seller_amount_paise,'SALE' FROM order_lines WHERE order_id=$1 AND NOT EXISTS (SELECT 1 FROM seller_ledger sl WHERE sl.order_id=order_lines.order_id AND sl.seller_id=order_lines.seller_id AND sl.type='SALE')", [orderId]);
+    await audit(client, request.user, 'ORDER', orderId, 'PAYMENT_CAPTURED', { paymentId: razorpayPaymentId });
+    await client.query('COMMIT');
+    return { orderId, paymentStatus: 'CAPTURED', status: 'PAID' };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+});
 app.post('/v1/orders/:id/cancel',{preHandler:requireRole('BUYER')},async(request,reply)=>{if(!pool)return reply.code(503).send({error:'DATABASE_NOT_CONFIGURED'});const client=await pool.connect();try{await client.query('BEGIN');const order=await client.query('SELECT id,payment_status,status,payment_method FROM orders WHERE id=$1 AND buyer_id=$2 FOR UPDATE',[request.params.id,request.user.sub]);if(!order.rowCount)throw httpError(404,'ORDER_NOT_FOUND');const isCod=order.rows[0].payment_method==='COD';if(isCod ? order.rows[0].status!=='CONFIRMED' : order.rows[0].status!=='PENDING_PAYMENT')throw httpError(409,'ORDER_CANNOT_BE_CANCELLED');const reason=String(request.body?.reason||'BUYER_CANCELLED').slice(0,250);const lines=await client.query('SELECT product_id,quantity FROM order_lines WHERE order_id=$1',[request.params.id]);for(const line of lines.rows)await client.query('UPDATE products SET stock_quantity=stock_quantity+$1,updated_at=now() WHERE id=$2',[line.quantity,line.product_id]);const cancelPaymentStatus=isCod?'COD_CANCELLED':'FAILED';await client.query('UPDATE orders SET status=$1,payment_status=$2,payment_expires_at=NULL,cancelled_at=now(),cancel_reason=$3,updated_at=now() WHERE id=$4',['CANCELLED',cancelPaymentStatus,reason,request.params.id]);await audit(client,request.user,'ORDER',request.params.id,'CANCELLED',{reason,paymentMethod:order.rows[0].payment_method});await client.query('COMMIT');return{orderId:request.params.id,status:'CANCELLED',paymentStatus:cancelPaymentStatus};}catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}});
 const transitionMap={PAID:['PACKED','CANCELLED'],CONFIRMED:['PACKED','CANCELLED'],PACKED:['SHIPPED','CANCELLED'],SHIPPED:['OUT_FOR_DELIVERY','DELIVERED'],OUT_FOR_DELIVERY:['DELIVERED'],DELIVERED:[]};
 app.post('/v1/orders/:id/tracking',{preHandler:requireAuth},async(request,reply)=>{if(!pool)return reply.code(503).send({error:'DATABASE_NOT_CONFIGURED'});if(!['SELLER','ADMIN'].includes(request.user.role))return reply.code(403).send({error:'SELLER_OR_ADMIN_REQUIRED'});const nextStatus=normalizeStatus(request.body?.status),carrier=String(request.body?.carrier||'').slice(0,100),trackingNumber=String(request.body?.trackingNumber||'').slice(0,150),note=String(request.body?.note||'').slice(0,500);if(!['PACKED','SHIPPED','OUT_FOR_DELIVERY','DELIVERED','CANCELLED'].includes(nextStatus))return reply.code(400).send({error:'INVALID_TRACKING_STATUS'});const client=await pool.connect();try{await client.query('BEGIN');const order=await client.query(`SELECT o.id,o.status,COALESCE((SELECT sp.pickup_city FROM order_lines ol JOIN seller_profiles sp ON sp.seller_id=ol.seller_id WHERE ol.order_id=o.id LIMIT 1),'') AS pickup_city FROM orders o WHERE o.id=$1 AND (${request.user.role==='ADMIN'?'TRUE':'EXISTS (SELECT 1 FROM order_lines x WHERE x.order_id=o.id AND x.seller_id=$2)'}) FOR UPDATE`,request.user.role==='ADMIN'?[request.params.id]:[request.params.id,request.user.sub]);if(!order.rowCount)throw httpError(404,'ORDER_NOT_FOUND');const current=normalizeStatus(order.rows[0].status);if(nextStatus==='PACKED'&&request.user.role==='SELLER'){const prior=await client.query("SELECT 1 FROM delivery_events WHERE order_id=$1 AND actor_id=$2 AND status='PACKED' LIMIT 1",[request.params.id,request.user.sub]);if(prior.rowCount)throw httpError(409,'SELLER_ALREADY_MARKED_PACKED');if(!['PAID','CONFIRMED','PACKED'].includes(current))throw httpError(409,'INVALID_ORDER_TRANSITION');}else if(nextStatus!=='CANCELLED'&&!(transitionMap[current]||[]).includes(nextStatus))throw httpError(409,'INVALID_ORDER_TRANSITION');if(nextStatus==='CANCELLED'&&!['PAID','PACKED','SHIPPED'].includes(current))throw httpError(409,'ORDER_CANNOT_BE_CANCELLED');if(nextStatus==='SHIPPED'&&request.user.role==='SELLER'){const counts=await client.query("SELECT COUNT(DISTINCT seller_id)::int AS total,(SELECT COUNT(DISTINCT actor_id)::int FROM delivery_events WHERE order_id=$1 AND status='PACKED' AND actor_id IS NOT NULL) AS packed FROM order_lines WHERE order_id=$1",[request.params.id]);if(Number(counts.rows[0].packed)<Number(counts.rows[0].total))throw httpError(409,'ORDER_SELLERS_NOT_ALL_PACKED');}const tracking={status:nextStatus,carrier,trackingNumber,note,updatedAt:new Date().toISOString()};await client.query('UPDATE orders SET status=$1,tracking_json=$2,updated_at=now() WHERE id=$3',[nextStatus,JSON.stringify(tracking),request.params.id]);

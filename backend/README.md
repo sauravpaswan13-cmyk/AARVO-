@@ -111,3 +111,10 @@ Until those production services and credentials are configured, the repository i
 ## Third-party delivery architecture
 
 AARVO does not require its own Rider App. The backend now has a provider-neutral delivery adapter and signed webhook endpoint. When `THIRD_PARTY_DELIVERY_ENABLED=true`, an admin can create a shipment through `POST /v1/admin/orders/:id/third-party-delivery`; the external provider assigns and operates the rider, while provider webhooks update AARVO order tracking. Provider-specific credentials stay server-side in Render secrets.
+
+
+## External-provider and multi-instance hardening
+
+- Razorpay order creation and payment verification fetches are performed before PostgreSQL transactions. The transaction re-locks products and revalidates the final amount before reserving stock; if the cart changes, checkout returns `CART_CHANGED_RETRY_CHECKOUT`. A provider order may remain unused if the later database validation fails, but it is never returned to the buyer or charged.
+- Shiprocket creation first writes a unique `CREATING` reservation under the existing `(order_id,seller_id)` unique index. Concurrent workers/admin requests cannot create another shipment while that reservation exists. If the process loses the provider response after Shiprocket may have accepted the request, the reservation is intentionally retained for reconciliation rather than blindly creating a duplicate. Such cases require operator review before retry.
+- Set `REDIS_URL` to use a shared Redis rate-limit store across API instances. When it is absent, rate limiting remains instance-local and is not suitable as a distributed abuse-control boundary.
