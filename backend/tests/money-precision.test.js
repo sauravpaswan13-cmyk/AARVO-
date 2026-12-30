@@ -19,7 +19,7 @@ test('order pricing is calculated from integer paise on the server', () => {
   assert.match(server, /DELIVERY_FEE_PAISE/);
   assert.match(server, /PLATFORM_FEE_BPS/);
   assert.match(server, /Math\.floor\(subtotal\*PLATFORM_FEE_BPS\/10000\)/);
-  assert.match(server, /amount:total/);
+  assert.match(server, /amount: preflightTotal/);
   assert.doesNotMatch(server, /parseFloat\([^\n]*price_paise/);
 });
 
