@@ -13,10 +13,10 @@ export function decodeProductCursor(value) {
   if (!value) return null;
   try {
     const decoded = JSON.parse(Buffer.from(String(value), 'base64url').toString('utf8'));
-    const createdAt = new Date(decoded.createdAt);
+    const createdAt = String(decoded.createdAt || '');
     const id = String(decoded.id || '');
-    if (!Number.isFinite(createdAt.getTime()) || !/^\d+$/.test(id) || BigInt(id) <= 0n) throw new Error('invalid');
-    return { createdAt: createdAt.toISOString(), id };
+    if (!Number.isFinite(Date.parse(createdAt)) || !/^\d+$/.test(id) || BigInt(id) <= 0n) throw new Error('invalid');
+    return { createdAt, id };
   } catch {
     const error = new Error('INVALID_PAGE_CURSOR');
     error.code = 'INVALID_PAGE_CURSOR';
