@@ -326,8 +326,9 @@ export async function createThirdPartyShipmentForOrder({pool,audit,orderId,actor
     // Reserve only after local validation, but before any Shiprocket side effect.
     const reservationId='RESERVATION:'+randomUUID();
     const reservation=existing.rowCount
-      ? await pool.query("UPDATE third_party_delivery_shipments SET provider_order_id='',provider_shipment_id=$1,awb='',courier_name='',status='CREATING',tracking_url='',provider_payload='{}'::jsonb,updated_at=now() WHERE id=$2 RETURNING *",[reservationId,existing.rows[0].id])
-      : await pool.query("INSERT INTO third_party_delivery_shipments(order_id,seller_id,provider,provider_order_id,provider_shipment_id,status,tracking_url,provider_payload) VALUES($1,$2,'shiprocket','',$3,'CREATING','','{}'::jsonb) RETURNING *",[o.id,sellerId,reservationId]);
+      ? await pool.query("UPDATE third_party_delivery_shipments SET provider_order_id='',provider_shipment_id=$1,awb='',courier_name='',status='CREATING',tracking_url='',provider_payload='{}'::jsonb,updated_at=now() WHERE id=$2 AND status IN ('FAILED','CANCELLED') RETURNING *",[reservationId,existing.rows[0].id])
+      : await pool.query("INSERT INTO third_party_delivery_shipments(order_id,seller_id,provider,provider_order_id,provider_shipment_id,status,tracking_url,provider_payload) VALUES($1,$2,'shiprocket','',$3,'CREATING','','{}'::jsonb) ON CONFLICT(order_id,seller_id) WHERE seller_id IS NOT NULL DO NOTHING RETURNING *",[o.id,sellerId,reservationId]);
+    if(!reservation.rowCount) throw Object.assign(new Error('SHIPMENT_CREATION_IN_PROGRESS_REQUIRES_RECONCILIATION'),{code:'SHIPMENT_CREATION_IN_PROGRESS',status:409,data:{orderId:o.id,sellerId}});
     const reservationRow=reservation.rows[0];
     const pickup=await ensureSellerPickup(seller);
     const subtotalPaise=sellerLines.reduce((sum,{line})=>sum+Number(line.lineTotalPaise||0),0);
