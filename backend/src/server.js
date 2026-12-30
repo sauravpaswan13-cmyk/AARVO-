@@ -88,7 +88,7 @@ const healthHandler = async (_request, reply) => {
     auth: Boolean(JWT_SECRET),
     paymentsConfigured: Boolean(razorpay),
     razorpayWebhookConfigured: Boolean(RAZORPAY_WEBHOOK_SECRET),
-    rateLimitStore: rateLimitRedis?.status === 'ready' ? 'redis' : 'instance-local'
+    rateLimitStore: !process.env.REDIS_URL ? 'instance-local' : (rateLimitRedis?.status === 'ready' ? 'redis' : 'redis-unavailable')
   });
 };
 app.get('/health', healthHandler);
