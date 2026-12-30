@@ -4,6 +4,7 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import rawBody from 'fastify-raw-body';
 import pg from 'pg';
+import Redis from 'ioredis';
 import { databasePoolOptions } from './runtime-config.js';
 import { normalizePageLimit, decodeProductCursor, encodeProductCursor } from './catalog-pagination.js';
 import jwt from 'jsonwebtoken';
@@ -24,7 +25,24 @@ const razorpay = process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET 
 
 await app.register(helmet);
 await app.register(cors, { origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : true });
-await app.register(rateLimit, { max: 120, timeWindow: '1 minute', errorResponseBuilder: () => ({ error: 'RATE_LIMITED' }) });
+const rateLimitRedis = process.env.REDIS_URL
+  ? new Redis(process.env.REDIS_URL, { maxRetriesPerRequest: 1, enableOfflineQueue: false, connectTimeout: 5000 })
+  : null;
+rateLimitRedis?.on('error', (error) => app.log.error({ err: error }, 'distributed rate-limit Redis error'));
+if (rateLimitRedis) {
+  try { await rateLimitRedis.ping(); }
+  catch (error) {
+    await rateLimitRedis.quit().catch(() => {});
+    throw new Error('REDIS_RATE_LIMIT_STORE_UNAVAILABLE', { cause: error });
+  }
+}
+await app.register(rateLimit, {
+  max: 120,
+  timeWindow: '1 minute',
+  ...(rateLimitRedis ? { redis: rateLimitRedis } : {}),
+  errorResponseBuilder: () => ({ error: 'RATE_LIMITED' })
+});
+app.addHook('onClose', async () => { if (rateLimitRedis) await rateLimitRedis.quit(); });
 await app.register(rawBody, { field: 'rawBody', global: false, encoding: 'utf8', runFirst: true });
 
 const requireAuth = async (request, reply) => {
@@ -69,7 +87,8 @@ const healthHandler = async (_request, reply) => {
     databaseConfigured: Boolean(pool),
     auth: Boolean(JWT_SECRET),
     paymentsConfigured: Boolean(razorpay),
-    razorpayWebhookConfigured: Boolean(RAZORPAY_WEBHOOK_SECRET)
+    razorpayWebhookConfigured: Boolean(RAZORPAY_WEBHOOK_SECRET),
+    rateLimitStore: rateLimitRedis?.status === 'ready' ? 'redis' : 'instance-local'
   });
 };
 app.get('/health', healthHandler);
@@ -481,6 +500,30 @@ app.post('/v1/orders', { preHandler: requireRole('BUYER') }, async (request, rep
   if (normalized.some(x => !Number.isInteger(x.productId) || !Number.isInteger(x.quantity) || x.quantity < 1 || x.quantity > 100)) return reply.code(400).send({ error:'INVALID_ORDER_ITEMS' });
   const merged = new Map();
   for (const item of normalized) merged.set(item.productId, (merged.get(item.productId) || 0) + item.quantity);
+  const ids = [...merged.keys()].sort((a,b) => a-b);
+  const orderId = randomUUID();
+  let gatewayOrder = null;
+  let preflightTotal = null;
+  if (paymentMethod === 'RAZORPAY' && !testCheckout) {
+    const preflight = await pool.query(
+      'SELECT id,price_paise,delivery_fee_paise,online_payment_enabled,cod_enabled,stock_quantity,is_published FROM products WHERE id=ANY($1::bigint[])',
+      [ids]
+    );
+    if (preflight.rowCount !== ids.length) return reply.code(409).send({ error: 'PRODUCT_CHANGED' });
+    let preflightSubtotal = 0, preflightSellerDelivery = 0;
+    for (const product of preflight.rows) {
+      const qty = merged.get(Number(product.id));
+      if (!product.is_published || Number(product.stock_quantity) < qty) return reply.code(409).send({ error: `INSUFFICIENT_STOCK:${product.id}` });
+      if (product.online_payment_enabled === false) return reply.code(409).send({ error: `ONLINE_PAYMENT_NOT_AVAILABLE:${product.id}` });
+      preflightSubtotal += Number(product.price_paise) * qty;
+      preflightSellerDelivery += Number(product.delivery_fee_paise || 0) * qty;
+    }
+    preflightTotal = preflightSubtotal + DELIVERY_FEE_PAISE + preflightSellerDelivery
+      + Math.floor(preflightSubtotal * PLATFORM_FEE_BPS / 10000);
+    // Razorpay is an external network call: create its order before opening the
+    // PostgreSQL transaction so row locks and pool connections are not held.
+    gatewayOrder = await razorpay.orders.create({ amount: preflightTotal, currency: 'INR', receipt: orderId });
+  }
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -491,7 +534,6 @@ app.post('/v1/orders', { preHandler: requireRole('BUYER') }, async (request, rep
       if (o.payment_method !== paymentMethod) return reply.code(409).send({ error:'IDEMPOTENCY_PAYMENT_METHOD_MISMATCH' });
       return { orderId:o.id,amountPaise:o.total_paise,currency:'INR',...(o.gateway_order_id ? {gatewayOrderId:o.gateway_order_id,keyId:process.env.RAZORPAY_KEY_ID} : {}),paymentStatus:o.payment_status,status:o.status,paymentMethod:o.payment_method,paymentMode:o.payment_method==='COD'?'COD':(testCheckout?'TEST':'RAZORPAY'),idempotentReplay:true };
     }
-    const ids = [...merged.keys()].sort((a,b) => a-b);
     const products = await client.query('SELECT id,seller_id,price_paise,delivery_fee_paise,warranty_period_months,guarantee_period_months,online_payment_enabled,cod_enabled,stock_quantity,is_published FROM products WHERE id=ANY($1::bigint[]) FOR UPDATE', [ids]);
     if (products.rowCount !== ids.length) throw httpError(409,'PRODUCT_CHANGED');
     let subtotal = 0, sellerDeliveryFee = 0;
@@ -506,8 +548,10 @@ app.post('/v1/orders', { preHandler: requireRole('BUYER') }, async (request, rep
     const platformFee = Math.floor(subtotal*PLATFORM_FEE_BPS/10000);
     const totalDeliveryFee = DELIVERY_FEE_PAISE + sellerDeliveryFee;
     const total = subtotal + totalDeliveryFee + platformFee;
-    const orderId = randomUUID();
-    const gatewayOrder = paymentMethod === 'COD' ? null : (testCheckout ? {id:`TEST_${orderId}`} : await razorpay.orders.create({amount:total,currency:'INR',receipt:orderId}));
+    if (paymentMethod === 'RAZORPAY' && !testCheckout && total !== preflightTotal) {
+      throw httpError(409, 'CART_CHANGED_RETRY_CHECKOUT');
+    }
+    if (paymentMethod === 'RAZORPAY' && testCheckout) gatewayOrder = { id: `TEST_${orderId}` };
     const initialPaymentStatus = paymentMethod === 'COD' ? 'COD_PENDING' : (testCheckout ? 'CAPTURED' : 'CREATED');
     const initialOrderStatus = paymentMethod === 'COD' ? 'CONFIRMED' : (testCheckout ? 'PAID' : 'PENDING_PAYMENT');
     await client.query("INSERT INTO orders(id,buyer_id,subtotal_paise,delivery_fee_paise,platform_fee_paise,total_paise,payment_status,status,address_json,gateway_order_id,payment_expires_at,idempotency_key,payment_method) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,CASE WHEN $7='CREATED' THEN now()+($11 * interval '1 minute') ELSE NULL END,$12,$13)", [orderId,request.user.sub,subtotal,totalDeliveryFee,platformFee,total,initialPaymentStatus,initialOrderStatus,JSON.stringify(address),gatewayOrder?.id || null,PAYMENT_WINDOW_MINUTES,idempotencyKey,paymentMethod]);
