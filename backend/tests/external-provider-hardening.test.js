@@ -17,6 +17,15 @@ test('Razorpay order creation is outside the order database transaction', () => 
   assert.ok(route.indexOf('CART_CHANGED_RETRY_CHECKOUT') > transactionStart);
 });
 
+test('Razorpay payment verification fetch is outside the SQL transaction', () => {
+  const route = server.slice(server.indexOf("app.post('/v1/payments/verify'"), server.indexOf("app.post('/v1/orders/:id/cancel'"));
+  const providerFetch = route.indexOf('razorpay.payments.fetch');
+  const transactionStart = route.indexOf("await client.query('BEGIN')");
+  assert.ok(providerFetch >= 0);
+  assert.ok(transactionStart > providerFetch);
+  assert.match(route, /FOR UPDATE/);
+});
+
 test('distributed rate limiting uses Redis when REDIS_URL is configured', () => {
   assert.equal(packageJson.dependencies.ioredis, '^5.4.2');
   assert.match(server, /process\.env\.REDIS_URL/);
