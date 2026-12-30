@@ -301,14 +301,8 @@ export async function createThirdPartyShipmentForOrder({pool,audit,orderId,actor
       }
       createdRows.push(existing.rows[0]);continue;
     }
-    const reservationId='RESERVATION:'+randomUUID();
-    const reservation=existing.rowCount
-      ? await pool.query("UPDATE third_party_delivery_shipments SET provider_order_id='',provider_shipment_id=$1,awb='',courier_name='',status='CREATING',tracking_url='',provider_payload='{}'::jsonb,updated_at=now() WHERE id=$2 RETURNING *",[reservationId,existing.rows[0].id])
-      : await pool.query("INSERT INTO third_party_delivery_shipments(order_id,seller_id,provider,provider_order_id,provider_shipment_id,status,tracking_url,provider_payload) VALUES($1,$2,'shiprocket','',$3,'CREATING','','{}'::jsonb) RETURNING *",[o.id,sellerId,reservationId]);
-    const reservationRow=reservation.rows[0];
     const seller=sellerMap.get(sellerId);
     if(!seller)throw Object.assign(new Error('SELLER_PROFILE_REQUIRED_FOR_SHIPPING'),{code:'SELLER_PROFILE_REQUIRED_FOR_SHIPPING',status:409,data:{sellerId}});
-    const pickup=await ensureSellerPickup(seller);
     const items=sellerLines.map(({line,product})=>({
       name:clean(product.name||('AARVO Product '+line.productId),120),sku:clean(String(line.productId),80),
       units:Number(line.quantity)||1,selling_price:(Number(line.unitPricePaise||0)/100).toFixed(2),discount:0,tax:0,hsn:''
@@ -329,6 +323,13 @@ export async function createThirdPartyShipmentForOrder({pool,audit,orderId,actor
     },{length:0,breadth:0,height:0,weight:0});
     if(parcel.length>300||parcel.breadth>300||parcel.height>300||parcel.weight>100)
       throw Object.assign(new Error('SHIPROCKET_PACKAGE_DIMENSIONS_OUT_OF_RANGE'),{code:'SHIPROCKET_PACKAGE_DIMENSIONS_OUT_OF_RANGE',status:409,data:{sellerId,parcel}});
+    // Reserve only after local validation, but before any Shiprocket side effect.
+    const reservationId='RESERVATION:'+randomUUID();
+    const reservation=existing.rowCount
+      ? await pool.query("UPDATE third_party_delivery_shipments SET provider_order_id='',provider_shipment_id=$1,awb='',courier_name='',status='CREATING',tracking_url='',provider_payload='{}'::jsonb,updated_at=now() WHERE id=$2 RETURNING *",[reservationId,existing.rows[0].id])
+      : await pool.query("INSERT INTO third_party_delivery_shipments(order_id,seller_id,provider,provider_order_id,provider_shipment_id,status,tracking_url,provider_payload) VALUES($1,$2,'shiprocket','',$3,'CREATING','','{}'::jsonb) RETURNING *",[o.id,sellerId,reservationId]);
+    const reservationRow=reservation.rows[0];
+    const pickup=await ensureSellerPickup(seller);
     const subtotalPaise=sellerLines.reduce((sum,{line})=>sum+Number(line.lineTotalPaise||0),0);
     const sellerOrderId=('AARVO'+String(o.id).replace(/-/g,'')+'S'+String(sellerId).replace(/-/g,'')).slice(0,50);
     const payload={
