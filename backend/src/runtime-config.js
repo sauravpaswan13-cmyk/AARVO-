@@ -9,9 +9,10 @@ const boundedInteger = (value, fallback, min, max) => {
  * Keep these configurable so Render/Neon can be tuned without a code change.
  */
 export function databasePoolOptions(env = process.env) {
+  const max = boundedInteger(env.PG_POOL_MAX, 5, 1, 20);
   return {
-    max: boundedInteger(env.PG_POOL_MAX, 5, 1, 20),
-    min: boundedInteger(env.PG_POOL_MIN, 0, 0, 10),
+    max,
+    min: boundedInteger(env.PG_POOL_MIN, 0, 0, max),
     idleTimeoutMillis: boundedInteger(env.PG_IDLE_TIMEOUT_MS, 30000, 1000, 300000),
     connectionTimeoutMillis: boundedInteger(env.PG_CONNECTION_TIMEOUT_MS, 5000, 1000, 60000),
     maxUses: boundedInteger(env.PG_POOL_MAX_USES, 7500, 100, 1000000),
