@@ -15,7 +15,7 @@ export function decodeProductCursor(value) {
     const decoded = JSON.parse(Buffer.from(String(value), 'base64url').toString('utf8'));
     const createdAt = new Date(decoded.createdAt);
     const id = String(decoded.id || '');
-    if (!Number.isFinite(createdAt.getTime()) || !/^\\d+$/.test(id) || BigInt(id) <= 0n) throw new Error('invalid');
+    if (!Number.isFinite(createdAt.getTime()) || !/^\d+$/.test(id) || BigInt(id) <= 0n) throw new Error('invalid');
     return { createdAt: createdAt.toISOString(), id };
   } catch {
     const error = new Error('INVALID_PAGE_CURSOR');
