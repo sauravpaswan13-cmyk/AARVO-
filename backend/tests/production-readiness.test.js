@@ -58,7 +58,7 @@ test('database hardening protects money and payment status fields', () => {
 
 test('payment amount remains server-authoritative in paise', () => {
   assert.match(server, /Number\(p\.price_paise\)\*qty/);
-  assert.match(server, /Number\(payment\.amount\)!==Number\(order\.total_paise\)/);
+  assert.match(server, /Number\(payment\.amount\)\s*!==\s*Number\(order\.total_paise\)/);
   assert.match(server, /razorpay\.orders\.create\(\{ amount: preflightTotal, currency: 'INR', receipt: orderId \}\)/);
   assert.match(server, /CART_CHANGED_RETRY_CHECKOUT/);
   const orderRoute = server.slice(server.indexOf("app.post('/v1/orders'"), server.indexOf('const orderQuery='));
