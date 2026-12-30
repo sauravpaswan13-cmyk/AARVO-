@@ -40,6 +40,10 @@ test('Shiprocket shipment processing is seller-scoped and requires that seller t
   assert.match(source, /actor_id::text AS seller_id/);
   assert.match(source, /WHERE order_id=\$1 AND seller_id=\$2/);
   assert.match(source, /INSERT INTO third_party_delivery_shipments\(order_id,seller_id,provider/);
+  assert.match(source, /status='CREATING'/);
+  assert.match(source, /ON CONFLICT\(order_id,seller_id\) WHERE seller_id IS NOT NULL DO NOTHING/);
+  assert.match(source, /SHIPMENT_CREATION_IN_PROGRESS/);
+  assert.match(source, /WHERE id=\$7 AND status='CREATING' RETURNING \*/);
 });
 
 test('Shiprocket queue retries failures and recovers stale worker leases', () => {
