@@ -5,6 +5,7 @@ import rateLimit from '@fastify/rate-limit';
 import rawBody from 'fastify-raw-body';
 import pg from 'pg';
 import { databasePoolOptions } from './runtime-config.js';
+import { normalizePageLimit, decodeProductCursor, encodeProductCursor } from './catalog-pagination.js';
 import jwt from 'jsonwebtoken';
 import Razorpay from 'razorpay';
 import { assistant, smartSearch, summarizeReviews, compareProducts, sellerListing, smartDealHints, aiConfigured } from './ai.js';
@@ -277,25 +278,19 @@ app.get('/v1/products', async (request, reply) => {
   if (!paginationRequested) {
     return (await pool.query(`SELECT p.id,p.seller_id,p.seller_name,p.name,p.category,COALESCE(FLOOR(p.price_paise*(100-d.discount_percent)/100),p.price_paise)::bigint AS price_paise,COALESCE(p.mrp_price_paise,p.price_paise) AS original_price_paise,p.delivery_fee_paise,p.warranty_period_months,p.guarantee_period_months,p.online_payment_enabled,p.cod_enabled,p.rating,p.description,p.stock_quantity,p.is_published,p.image_url FROM products p LEFT JOIN LATERAL (SELECT discount_percent FROM aarvo_product_deals WHERE product_id=p.id AND status='APPROVED' AND starts_at<=now() AND ends_at>now() ORDER BY discount_percent DESC LIMIT 1) d ON true WHERE p.is_published=true AND p.stock_quantity>0 AND ($1='' OR p.name ILIKE '%'||$1||'%' OR p.description ILIKE '%'||$1||'%') AND ($2='' OR p.category=$2) ORDER BY p.created_at DESC,p.id DESC LIMIT 100`, [q, category])).rows;
   }
-  const rawLimit = request.query?.limit === undefined ? 30 : Number(request.query.limit);
-  if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) return reply.code(400).send({ error: 'INVALID_PAGE_LIMIT', max: 100 });
-  let cursor = null;
-  if (request.query?.cursor) {
-    try {
-      const decoded = JSON.parse(Buffer.from(String(request.query.cursor), 'base64url').toString('utf8'));
-      const createdAt = new Date(decoded.createdAt);
-      const id = String(decoded.id || '');
-      if (!Number.isFinite(createdAt.getTime()) || !/^\\d+$/.test(id) || BigInt(id) <= 0n) throw new Error('invalid');
-      cursor = { createdAt: createdAt.toISOString(), id };
-    } catch {
-      return reply.code(400).send({ error: 'INVALID_PAGE_CURSOR' });
-    }
+  let rawLimit, cursor;
+  try {
+    rawLimit = normalizePageLimit(request.query?.limit);
+    cursor = decodeProductCursor(request.query?.cursor);
+  } catch (error) {
+    if (error.code === 'INVALID_PAGE_LIMIT') return reply.code(400).send({ error: error.code, max: 100 });
+    return reply.code(400).send({ error: 'INVALID_PAGE_CURSOR' });
   }
   const result = await pool.query(`SELECT p.id,p.seller_id,p.seller_name,p.name,p.category,COALESCE(FLOOR(p.price_paise*(100-d.discount_percent)/100),p.price_paise)::bigint AS price_paise,COALESCE(p.mrp_price_paise,p.price_paise) AS original_price_paise,p.delivery_fee_paise,p.warranty_period_months,p.guarantee_period_months,p.online_payment_enabled,p.cod_enabled,p.rating,p.description,p.stock_quantity,p.is_published,p.image_url,p.created_at FROM products p LEFT JOIN LATERAL (SELECT discount_percent FROM aarvo_product_deals WHERE product_id=p.id AND status='APPROVED' AND starts_at<=now() AND ends_at>now() ORDER BY discount_percent DESC LIMIT 1) d ON true WHERE p.is_published=true AND p.stock_quantity>0 AND ($1='' OR p.name ILIKE '%'||$1||'%' OR p.description ILIKE '%'||$1||'%') AND ($2='' OR p.category=$2) AND ($3::timestamptz IS NULL OR (p.created_at,p.id)<($3::timestamptz,$4::bigint)) ORDER BY p.created_at DESC,p.id DESC LIMIT $5`, [q, category, cursor?.createdAt || null, cursor?.id || null, rawLimit + 1]);
   const hasMore = result.rows.length > rawLimit;
   const items = result.rows.slice(0, rawLimit).map(({ created_at, ...product }) => product);
   const last = result.rows[rawLimit - 1];
-  const nextCursor = hasMore && last ? Buffer.from(JSON.stringify({ createdAt: last.created_at, id: String(last.id) })).toString('base64url') : null;
+  const nextCursor = hasMore && last ? encodeProductCursor(last) : null;
   return { items, nextCursor, hasMore };
 });
 app.get('/v1/products/:id', async (request, reply) => { if (!pool) return reply.code(503).send({ error: 'DATABASE_NOT_CONFIGURED' }); const result = await pool.query(`SELECT p.id,p.seller_id,p.seller_name,p.name,p.category,COALESCE(FLOOR(p.price_paise*(100-d.discount_percent)/100),p.price_paise)::bigint AS price_paise,COALESCE(p.mrp_price_paise,p.price_paise) AS original_price_paise,p.delivery_fee_paise,p.warranty_period_months,p.guarantee_period_months,p.online_payment_enabled,p.cod_enabled,p.rating,p.description,p.stock_quantity,p.is_published,p.image_url FROM products p LEFT JOIN LATERAL (SELECT discount_percent FROM aarvo_product_deals WHERE product_id=p.id AND status='APPROVED' AND starts_at<=now() AND ends_at>now() ORDER BY discount_percent DESC LIMIT 1) d ON true WHERE p.id=$1 AND p.is_published=true`, [request.params.id]); if (!result.rowCount) return reply.code(404).send({ error: 'PRODUCT_NOT_FOUND' }); return result.rows[0]; });
