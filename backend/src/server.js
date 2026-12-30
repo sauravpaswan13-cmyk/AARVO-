@@ -606,7 +606,7 @@ app.post('/v1/payments/verify', { preHandler: requireRole('BUYER') }, async (req
   if (payment.order_id !== previewOrder.gateway_order_id || Number(payment.amount) !== Number(previewOrder.total_paise)) {
     return reply.code(400).send({ error: 'PAYMENT_DETAILS_MISMATCH' });
   }
-  if (!['authorized', 'captured'].includes(payment.status)) return reply.code(400).send({ error: 'PAYMENT_NOT_SUCCESSFUL' });
+  if (payment.status !== 'captured') return reply.code(409).send({ error: 'PAYMENT_NOT_CAPTURED' });
 
   const client = await pool.connect();
   try {
