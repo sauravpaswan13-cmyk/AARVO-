@@ -57,6 +57,10 @@ The Android app only needs the public HTTPS API base URL. Razorpay's [Android in
 
 The integrity migrations add seller/order/payment lookup indexes, uniqueness protections, payment reservation expiry support, delivery tracking fields, idempotency support and audit-event storage.
 
+## Catalog pagination
+
+The public product list keeps its legacy array response when no pagination query is supplied. New clients can request keyset pagination with `GET /v1/products?limit=30`, then pass the returned `nextCursor` as `cursor` on the next request. Limits are 1–100 (default 30 for paginated requests). The cursor is validated and ordered by `created_at DESC, id DESC`, avoiding large offset scans and keeping equal-timestamp products stable. Existing clients are not forced to change response shape.
+
 ## Runtime readiness and database pooling
 
 The API pool uses a conservative default maximum of 5 connections per process, a 5-second connection timeout, a 30-second idle timeout, and bounded operator overrides. `/health` and `/healthz` perform a live `SELECT 1` check and return HTTP 503 when the database is unavailable or JWT authentication is not configured. Payment and Razorpay webhook configuration are reported separately because COD/manual workflows may be enabled independently; these flags are configuration indicators, not end-to-end payment tests.
