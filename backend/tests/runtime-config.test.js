@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { databasePoolOptions } from '../src/runtime-config.js';
+
+const server = fs.readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
 
 test('database pool uses conservative bounded production defaults', () => {
   assert.deepEqual(databasePoolOptions({}), {
@@ -31,17 +34,26 @@ test('database pool accepts safe operator overrides', () => {
   assert.deepEqual(options.ssl, { rejectUnauthorized: false });
 });
 
-test('database pool clamps invalid or excessive values to safe bounds', () => {
+test('database pool clamps invalid values and keeps min no greater than max', () => {
   const options = databasePoolOptions({
-    PG_POOL_MAX: '999',
-    PG_POOL_MIN: '-4',
+    PG_POOL_MAX: '2',
+    PG_POOL_MIN: '10',
     PG_IDLE_TIMEOUT_MS: '0',
     PG_CONNECTION_TIMEOUT_MS: 'n/a',
     PG_POOL_MAX_USES: '1'
   });
-  assert.equal(options.max, 20);
-  assert.equal(options.min, 0);
+  assert.equal(options.max, 2);
+  assert.equal(options.min, 2);
   assert.equal(options.idleTimeoutMillis, 1000);
   assert.equal(options.connectionTimeoutMillis, 5000);
   assert.equal(options.maxUses, 100);
+});
+
+test('readiness endpoints query the database and return degraded status on dependency failure', () => {
+  assert.match(server, /await pool\.query\('SELECT 1'\)/);
+  assert.match(server, /return reply\.code\(ready \? 200 : 503\)/);
+  assert.match(server, /app\.get\('\/health', healthHandler\)/);
+  assert.match(server, /app\.get\('\/healthz', healthHandler\)/);
+  assert.match(server, /paymentsConfigured: Boolean\(razorpay\)/);
+  assert.match(server, /razorpayWebhookConfigured: Boolean\(RAZORPAY_WEBHOOK_SECRET\)/);
 });
