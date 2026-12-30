@@ -33,6 +33,7 @@ test('distributed rate limiting uses Redis when REDIS_URL is configured', () => 
   assert.match(server, /redis: rateLimitRedis/);
   assert.match(server, /REDIS_RATE_LIMIT_STORE_UNAVAILABLE/);
   assert.match(server, /rateLimitStore:/);
+  assert.match(server, /rateLimitRedis\?\.status === 'ready'/);
 });
 
 test('Shiprocket creates a database reservation before calling the provider', () => {
