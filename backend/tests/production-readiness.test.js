@@ -61,5 +61,6 @@ test('payment amount remains server-authoritative in paise', () => {
   assert.match(server, /Number\(payment\.amount\)!==Number\(order\.total_paise\)/);
   assert.match(server, /razorpay\.orders\.create\(\{ amount: preflightTotal, currency: 'INR', receipt: orderId \}\)/);
   assert.match(server, /CART_CHANGED_RETRY_CHECKOUT/);
-  assert.ok(server.indexOf('razorpay.orders.create') < server.indexOf("await client.query('BEGIN')"));
+  const orderRoute = server.slice(server.indexOf("app.post('/v1/orders'"), server.indexOf('const orderQuery='));
+  assert.ok(orderRoute.indexOf('razorpay.orders.create') < orderRoute.indexOf("await client.query('BEGIN')"));
 });
