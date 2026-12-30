@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual, randomUUID } from 'node:crypto';
 
 const clean=(v,max=500)=>String(v??'').trim().slice(0,max);
 const enabled=()=>String(process.env.THIRD_PARTY_DELIVERY_ENABLED||'false').toLowerCase()==='true';
@@ -295,7 +295,17 @@ export async function createThirdPartyShipmentForOrder({pool,audit,orderId,actor
     const sellerId=sellerKey;
     const currentSellerIndex=sellerIndex++;
     const existing=await pool.query('SELECT * FROM third_party_delivery_shipments WHERE order_id=$1 AND seller_id=$2 ORDER BY created_at DESC LIMIT 1',[o.id,sellerId]);
-    if(existing.rowCount&&!['FAILED','CANCELLED'].includes(String(existing.rows[0].status))){createdRows.push(existing.rows[0]);continue;}
+    if(existing.rowCount&&!['FAILED','CANCELLED'].includes(String(existing.rows[0].status))){
+      if(String(existing.rows[0].status)==='CREATING') {
+        throw Object.assign(new Error('SHIPMENT_CREATION_IN_PROGRESS_REQUIRES_RECONCILIATION'),{code:'SHIPMENT_CREATION_IN_PROGRESS',status:409,data:{orderId:o.id,sellerId}});
+      }
+      createdRows.push(existing.rows[0]);continue;
+    }
+    const reservationId='RESERVATION:'+randomUUID();
+    const reservation=existing.rowCount
+      ? await pool.query("UPDATE third_party_delivery_shipments SET provider_order_id='',provider_shipment_id=$1,awb='',courier_name='',status='CREATING',tracking_url='',provider_payload='{}'::jsonb,updated_at=now() WHERE id=$2 RETURNING *",[reservationId,existing.rows[0].id])
+      : await pool.query("INSERT INTO third_party_delivery_shipments(order_id,seller_id,provider,provider_order_id,provider_shipment_id,status,tracking_url,provider_payload) VALUES($1,$2,'shiprocket','',$3,'CREATING','','{}'::jsonb) RETURNING *",[o.id,sellerId,reservationId]);
+    const reservationRow=reservation.rows[0];
     const seller=sellerMap.get(sellerId);
     if(!seller)throw Object.assign(new Error('SELLER_PROFILE_REQUIRED_FOR_SHIPPING'),{code:'SELLER_PROFILE_REQUIRED_FOR_SHIPPING',status:409,data:{sellerId}});
     const pickup=await ensureSellerPickup(seller);
@@ -345,9 +355,15 @@ export async function createThirdPartyShipmentForOrder({pool,audit,orderId,actor
     const pickupResponse=await providerRequest(shiprocketPath.pickup,{shipment_id:[Number(srShipmentId)]});
     const trackingUrl='https://shiprocket.co/tracking/'+encodeURIComponent(awbCode);
     const stored={create:created,awb,pickup:pickupResponse,sellerId,pickupLocation:pickup};
-    const row=await pool.query(`INSERT INTO third_party_delivery_shipments(order_id,seller_id,provider,provider_order_id,provider_shipment_id,awb,courier_name,status,tracking_url,provider_payload)
-      VALUES($1,$2,'shiprocket',$3,$4,$5,$6,'OUT_FOR_PICKUP',$7,$8) RETURNING *`,
-      [o.id,sellerId,String(srOrderId),String(srShipmentId),awbCode,courier,trackingUrl,JSON.stringify(stored)]);
+    // The reservation is committed before any Shiprocket side effect. Its
+    // unique (order_id,seller_id) key prevents concurrent workers/admin calls
+    // from creating a second provider shipment for the same seller order.
+    const row=await pool.query(`UPDATE third_party_delivery_shipments
+      SET provider_order_id=$1,provider_shipment_id=$2,awb=$3,courier_name=$4,status='OUT_FOR_PICKUP',
+          tracking_url=$5,provider_payload=$6,updated_at=now()
+      WHERE id=$7 AND status='CREATING' RETURNING *`,
+      [String(srOrderId),String(srShipmentId),awbCode,courier,trackingUrl,JSON.stringify(stored),reservationRow.id]);
+    if(!row.rowCount) throw Object.assign(new Error('SHIPMENT_RESERVATION_LOST'),{code:'SHIPMENT_RESERVATION_LOST',status:409});
     createdRows.push(row.rows[0]);
     // Manifest generation is required by Shiprocket after AWB + pickup. Persist
     // the shipment first so a manifest API failure can never cause a duplicate order.
@@ -389,7 +405,7 @@ async function processDeliveryQueue(pool,audit,logger) {
     await createThirdPartyShipmentForOrder({pool,audit,orderId:job.order_id,sellerId:job.seller_id,actor:{sub:'SYSTEM',role:'SYSTEM'}});
     await pool.query("UPDATE third_party_delivery_jobs SET status='DONE',last_error=NULL,locked_at=NULL,updated_at=now() WHERE id=$1",[job.id]);
   } catch(error) {
-    const attempts=Number(job.attempts||0)+1; const terminal=attempts>=8; const delay=Math.min(21600,Math.pow(2,attempts)*60);
+    const attempts=Number(job.attempts||0)+1; const terminal=attempts>=8||error.code==='SHIPMENT_CREATION_IN_PROGRESS'; const delay=Math.min(21600,Math.pow(2,attempts)*60);
     await pool.query("UPDATE third_party_delivery_jobs SET status=$2,attempts=$3,next_attempt_at=now()+($4 * interval '1 second'),last_error=$5,locked_at=NULL,updated_at=now() WHERE id=$1",[job.id,terminal?'FAILED':'RETRY',attempts,delay,String(error.code||error.message||'DELIVERY_FAILED').slice(0,160)]);
     logger.warn({orderId:job.order_id,sellerId:job.seller_id,attempts,error:error.code||error.message},'AARVO Shiprocket job deferred');
   }
