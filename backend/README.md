@@ -33,6 +33,8 @@ Razorpay recommends server-side signature verification and webhooks for asynchro
 Required variables are documented in `.env.example`. Never commit real values. In production, configure secrets directly in the hosting provider:
 
 - `DATABASE_URL`
+- `DATABASE_SSL` (set to `true` when required by the provider)
+- `PG_POOL_MAX`, `PG_POOL_MIN`, `PG_IDLE_TIMEOUT_MS`, `PG_CONNECTION_TIMEOUT_MS`, and `PG_POOL_MAX_USES` (bounded PostgreSQL pool controls; keep `PG_POOL_MAX` multiplied by the number of running instances within the database connection limit)
 - `JWT_SECRET`
 - `RAZORPAY_KEY_ID`
 - `RAZORPAY_KEY_SECRET`
@@ -54,6 +56,12 @@ The Android app only needs the public HTTPS API base URL. Razorpay's [Android in
 6. Keep regular encrypted database backups and test restoration before launch.
 
 The integrity migrations add seller/order/payment lookup indexes, uniqueness protections, payment reservation expiry support, delivery tracking fields, idempotency support and audit-event storage.
+
+## Runtime readiness and database pooling
+
+The API pool uses a conservative default maximum of 5 connections per process, a 5-second connection timeout, a 30-second idle timeout, and bounded operator overrides. `/health` and `/healthz` perform a live `SELECT 1` check and return HTTP 503 when the database is unavailable or JWT authentication is not configured. Payment and Razorpay webhook configuration are reported separately because COD/manual workflows may be enabled independently; these flags are configuration indicators, not end-to-end payment tests.
+
+For Neon, account for every running API instance when sizing the pool: `instance_count × PG_POOL_MAX` must remain below the database's available connection budget, leaving room for migrations and administrative sessions. Do not raise pool size to chase concurrency; add load tests and query/queue tuning first.
 
 ## Container deployment
 
