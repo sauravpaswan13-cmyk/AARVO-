@@ -15,9 +15,9 @@ test('catalog page limit rejects invalid and excessive values', () => {
 });
 
 test('product cursor round-trips timestamp and bigint id safely', () => {
-  const row = { id: '9007199254740993', created_at: '2026-12-30T01:02:03.000Z' };
+  const row = { id: '9007199254740993', cursor_created_at: '2026-12-30 01:02:03.123456+00' };
   const cursor = encodeProductCursor(row);
-  assert.deepEqual(decodeProductCursor(cursor), { createdAt: row.created_at, id: row.id });
+  assert.deepEqual(decodeProductCursor(cursor), { createdAt: row.cursor_created_at, id: row.id });
 });
 
 test('product cursor rejects malformed, non-positive, or invalid IDs', () => {
