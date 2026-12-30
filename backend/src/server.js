@@ -4,6 +4,7 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import rawBody from 'fastify-raw-body';
 import pg from 'pg';
+import { databasePoolOptions } from './runtime-config.js';
 import jwt from 'jsonwebtoken';
 import Razorpay from 'razorpay';
 import { assistant, smartSearch, summarizeReviews, compareProducts, sellerListing, smartDealHints, aiConfigured } from './ai.js';
@@ -12,7 +13,7 @@ import { createThirdPartyShipmentForOrder, enqueueSellerShipment, registerThirdP
 
 const app = Fastify({ logger: true });
 const { Pool } = pg;
-const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : undefined }) : null;
+const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, ...databasePoolOptions(process.env) }) : null;
 const JWT_SECRET = process.env.JWT_SECRET;
 const DELIVERY_FEE_PAISE = Number(process.env.DELIVERY_FEE_PAISE || 0);
 const PLATFORM_FEE_BPS = Number(process.env.PLATFORM_FEE_BPS || 0);
@@ -49,8 +50,29 @@ const safeSignatureEqual = (expected, received) => { const a = Buffer.from(Strin
 const audit = async (client, actor, entityType, entityId, action, metadata = {}) => client.query('INSERT INTO audit_events(actor_id,actor_role,entity_type,entity_id,action,metadata) VALUES($1,$2,$3,$4,$5,$6)', [actor?.sub || null, actor?.role || null, entityType, String(entityId), action, JSON.stringify(metadata)]);
 const normalizeStatus = (value) => String(value || '').trim().toUpperCase();
 
-app.get('/health', async () => ({ service: 'aarvo-api', status: 'ok', database: Boolean(pool), auth: Boolean(JWT_SECRET), payments: Boolean(razorpay), webhooks: Boolean(RAZORPAY_WEBHOOK_SECRET) }));
-app.get('/healthz', async (_request, reply) => reply.send({ service: 'aarvo-api', status: 'ok', database: Boolean(pool), auth: Boolean(JWT_SECRET), payments: Boolean(razorpay), webhooks: Boolean(RAZORPAY_WEBHOOK_SECRET) }));
+const healthHandler = async (_request, reply) => {
+  let database = false;
+  if (pool) {
+    try {
+      await pool.query('SELECT 1');
+      database = true;
+    } catch (error) {
+      app.log.error({ err: error }, 'database readiness check failed');
+    }
+  }
+  const ready = database && Boolean(JWT_SECRET);
+  return reply.code(ready ? 200 : 503).send({
+    service: 'aarvo-api',
+    status: ready ? 'ok' : 'degraded',
+    database,
+    databaseConfigured: Boolean(pool),
+    auth: Boolean(JWT_SECRET),
+    paymentsConfigured: Boolean(razorpay),
+    razorpayWebhookConfigured: Boolean(RAZORPAY_WEBHOOK_SECRET)
+  });
+};
+app.get('/health', healthHandler);
+app.get('/healthz', healthHandler);
 
 const renderPlayLegalPage = (title, heading, bodyHtml) => `<!doctype html>
 <html lang="en">
