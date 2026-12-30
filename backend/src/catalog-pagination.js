@@ -25,11 +25,11 @@ export function decodeProductCursor(value) {
 }
 
 export function encodeProductCursor(row) {
-  if (!row?.created_at || row?.id === undefined || row?.id === null) {
+  if (!(row?.cursor_created_at || row?.created_at) || row?.id === undefined || row?.id === null) {
     throw new Error('INVALID_CURSOR_ROW');
   }
   return Buffer.from(JSON.stringify({
-    createdAt: new Date(row.created_at).toISOString(),
+    createdAt: row.cursor_created_at ? String(row.cursor_created_at) : new Date(row.created_at).toISOString(),
     id: String(row.id)
   })).toString('base64url');
 }
